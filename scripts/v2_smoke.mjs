@@ -9,7 +9,7 @@
  *  ② 오늘이 규칙 날이면(한글날 10-09 · 개교기념일 10-28) **상단 배너**(resolveDayService)가 말하고
  *     다가오는 목록에는 그 날짜가 없다(중복 금지 — 지시 ②)
  *  ③ `routes[].stopWindows[]` → 접힘 1개(`[data-testid="stop-window-details"]`)에 원문 표기 그대로
- *  ④ `routes[].tripNotes[]` → 다음 출발 목록의 도착 옆 보조 문구(`약 15분 소요` / `약 20분 소요`)
+ *  ④ `routes[].tripNotes[]` → 시간표 행의 소요시간 칸(`약 15분` / `약 20분` — 2026-11-08 표 행은 ` 소요` 를 뗀다)
  *  ⑤ `terms[]` 방학 배너는 실제 데이터에서 뜨지 않는다(기간 미상 + needsReview)
  *  ⑥ T14 계약 유지 — 화면 `원본` 0회 · 학교 링크 ≤1 · 학교 도메인 요청 0건 · 콘솔 오류 0
  *  ⑦ 실제 오늘(주입 없음) 상태줄이 실제 KST 날짜와 일치
@@ -189,7 +189,8 @@ const READ = `
   const upcomingLines = [...document.querySelectorAll('[data-testid="upcoming-change-line"]')];
   const stopDetails = document.querySelector('[data-testid="stop-window-details"]');
   const stopLines = [...document.querySelectorAll('[data-testid="stop-window-list"] li')];
-  const dirCells = [...document.querySelectorAll('[data-testid="timetable-row"] .shuttle-departure__dir')];
+  // 2026-11-08 — 정류장을 고른 표 행은 소요시간을 따로 한 칸(.shuttle-departure__duration, "약 20분")에 쓴다.
+  const durationNodes = [...document.querySelectorAll('[data-testid="timetable-row"] .shuttle-departure__duration')];
   const hero = document.querySelector('[data-testid="next-bus-remaining"]');
   const schoolLinks = [...document.querySelectorAll('a[href*="lily.sunmoon.ac.kr"]')];
   return {
@@ -204,7 +205,7 @@ const READ = `
     vacationPresent: document.querySelector('[data-testid="vacation-notice"]') !== null,
     stopDetailsPresent: stopDetails !== null,
     stopLines: stopLines.map((li) => text(li)),
-    durationCells: dirCells.map((cell) => text(cell)),
+    durationCells: durationNodes.map((cell) => text(cell)),
     heroRemaining: text(hero),
     listRows: document.querySelectorAll('[data-testid="timetable-list"] [data-testid="timetable-row"]').length,
     schoolLinkCount: schoolLinks.length,
@@ -368,8 +369,8 @@ async function main() {
         JSON.stringify(state.stopLines),
       );
       check(
-        `${testCase.label}: 목록 행에 소요시간 보조 문구(약 N분 소요)`,
-        state.listRows === 0 || state.durationCells.some((cell) => /· 약 \d+분 소요$/.test(String(cell))),
+        `${testCase.label}: 목록 행에 소요시간 칸(약 N분)`,
+        state.listRows === 0 || (state.durationCells.length > 0 && state.durationCells.every((cell) => /^약 \d+분$/.test(String(cell)))),
         JSON.stringify(state.durationCells.slice(0, 2)),
       );
       check(`${testCase.label}: 방학 배너 없음(기간 미상·needsReview)`, state.vacationPresent === false);

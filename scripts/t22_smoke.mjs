@@ -7,10 +7,12 @@
  *     — 같은 데이터의 **월요일 주입**(2026-10-19 08:00)과 행 수·행 대조한다(사라짐의 증거).
  *  ② **사유 표시**(T27 §9-3): 사유는 **짧은 토큰 1개**로만 나온다 — 월요일 목록의 아산(KTX)역 08:35 편에 `금 휴`,
  *     요일 범위·대수 편은 `월·화` / `2대`(범위가 길면 `월~목 2대`). 긴 사유 문구는 화면에 없다.
- *  ③ 소요시간 `약 N분 소요`가 값이 있는 편에만 붙는다.
+ *  ③ 소요시간 `약 N분`(행의 소요시간 칸 — 2026-11-08 표 행은 ` 소요` 를 뗀다)이 값이 있는 편에만 붙는다.
  *  ④ `needsReview`·`unknownNote` 같은 내부 플래그 문자가 화면 텍스트에 나오지 않는다.
  *  ⑤ T14 계약 유지 — 화면에 `원본` 0회 · 학교 링크 ≤1 · `source-details` 0개 · 콘솔 오류 0.
  *  ⑥ 월요일·토요일·일요일·한글날(운행 없음)·개교기념일(운행 없음) 주입 화면 — **스크린샷 각 1장**.
+ *  2026-11-08 — 화면은 **정류장 칩 1개**(기본 첫 정류장 = 아산(KTX)역)와 **방향 머리 토글**(`direction-toggle`)로
+ *     고른 정류장·방향 편만 그린다. 기대 편수도 같은 정류장·방향으로 센다.
  *  ⑦ T27 — 상단 바에 현재 날짜·시각, 본문은 **시간표 목록 하나**(히어로 카드·탭바 없음), 다음 출발 행이 강조된다.
  *
  * 사용: node scripts/t22_smoke.mjs [--base=/sunmoon-shuttle/]
@@ -186,8 +188,9 @@ const READ = `
   const rows = [...document.querySelectorAll('[data-testid="timetable-list"] [data-testid="timetable-row"]')];
   const readRow = (row) => ({
     time: text(row.querySelector('.shuttle-departure__time')),
-    route: text(row.querySelector('.shuttle-departure__route')),
-    detail: text(row.querySelector('.shuttle-departure__dir')),
+    route: row.dataset.route ?? null,
+    direction: row.dataset.direction ?? null,
+    duration: text(row.querySelector('.shuttle-departure__duration')),
     tokens: [...row.querySelectorAll('[data-testid="row-token"]')].map((node) => (node.textContent || '').trim()),
     past: row.dataset.past === 'true',
     next: row.dataset.next === 'true',
@@ -198,6 +201,11 @@ const READ = `
     clockText: text(document.querySelector('[data-testid="app-clock"]')),
     rows: rows.map(readRow),
     rowCount: rows.length,
+    toggle: (() => {
+      const toggle = document.querySelector('[data-testid="direction-toggle"]');
+      return toggle === null ? null : { direction: toggle.dataset.direction ?? null, countIn: Number(toggle.dataset.countIn ?? '-1'), countOut: Number(toggle.dataset.countOut ?? '-1') };
+    })(),
+    selectedStop: document.querySelector('[data-testid="stop-chip"][aria-pressed="true"]')?.dataset.stop ?? null,
     pastCount: rows.filter((row) => row.dataset.past === 'true').length,
     nextCount: rows.filter((row) => row.dataset.next === 'true').length,
     nextTime: nextRow === null ? null : text(nextRow.querySelector('.shuttle-departure__time')),
@@ -217,6 +225,8 @@ const READ = `
 `;
 
 async function open(url) {
+  // 저장된 화면 설정(요일·정류장·방향)은 날짜가 바뀌어도 유지된다(앱 결정) — 매번 기본 상태에서 연다.
+  await cdp.send('Storage.clearDataForOrigin', { origin: new URL(url).origin, storageTypes: 'local_storage' });
   await cdp.send('Page.navigate', { url });
   const deadline = Date.now() + 25_000;
   let ready = false;
@@ -233,7 +243,6 @@ async function open(url) {
 }
 
 /* ── 발행물의 조건 필드로만 만드는 대조 계산(앱 판정의 재구현이 아니라 **증거 대조**) ── */
-const hasDepartureTime = (row) => (row['depCampus'] ?? row['depStation'] ?? row['depTerminal'] ?? null) !== null;
 
 /** 그 요일에 그 편이 조건상 빠지는가(`excludedDays` 포함 · `dayScope` 미포함). */
 function offOn(row, weekdayCode) {
@@ -245,49 +254,67 @@ function offOn(row, weekdayCode) {
   return dayScope !== null && dayScope.length > 0 && !dayScope.includes(weekdayCode);
 }
 
-/** 발행물에서 계산한 기대 편수(안내 시각이 있는 회차만 — 앱의 행 수와 같은 필터).
- *  T38 §16-2 — 화면은 **선택한 방향의 편만** 그린다(기본 `out` = `depCampus` 가 있는 편 · 터미널/역 도착). */
-function expectedTripTotal(raw, dayType, weekdayCode, direction = 'out') {
-  let total = 0;
+/** 기본 정류장 — 저장값이 없으면 첫 정류장(운행 중단이 아니고 어느 요일엔가 편이 있는 첫 노선 · 앱 `resolveStopId`). */
+function defaultStopOf(raw) {
+  return (
+    raw.routes.find((route) => route.status !== 'suspended' && Object.values(route.byDay ?? {}).some((table) => (table?.trips?.length ?? 0) > 0))?.id ?? null
+  );
+}
+
+const HUB_KEYS = ['depStation', 'depTerminal', 'viaOnyangStation'];
+const NON_STOP_KEYS = new Set(['seq', 'depCampus', 'arrCampus', 'note']);
+const timeOf = (value) => {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (match === null || Number(match[1]) > 23 || Number(match[2]) > 59) return null;
+  return `${match[1].padStart(2, '0')}:${match[2]}`;
+};
+
+/**
+ * 한 정류장(노선)의 그 요일 표에서 **화면 행이 되는 편**을 방향별로 펼친다(`keep(row)` 가 참인 회차만).
+ *  - 학교 출발(`depCampus`) 시각이 있으면 `out`, 같은 행에 역·터미널 시각 + 학교 도착이 있으면 왕복 `in` 도 하나.
+ *  - 학교 출발이 없으면 `in` — 출발 = 역·터미널 시각, 없으면 처음 시각이 적힌 중간 정류장.
+ */
+function tripsOf(raw, dayType, stopId, keep) {
+  const out = [];
   for (const route of raw.routes) {
+    if (route.status === 'suspended' || route.id !== stopId) continue;
     const table = route.byDay?.[dayType];
     if (table === null || table === undefined) continue;
     for (const row of table.trips) {
-      if (!hasDepartureTime(row)) continue;
-      if (offOn(row, weekdayCode)) continue;
-      // 앱과 같은 방향 규칙(`depCampus` 유무) — `all` 이면 방향을 가리지 않는다.
-      if (direction !== 'all' && ((row['depCampus'] ?? null) !== null) !== (direction === 'out')) continue;
-      total += 1;
-    }
-  }
-  return total;
-}
-
-/**
- * 발행물에서 `금(X)` 로 구조화된 (노선명 · 출발시각 · 순번) — 사라짐 대조용.
- * T38 §16-2 — 화면은 **선택한 방향의 편만** 그리므로 방향까지 맞춰 센다(기본 `out` · `all` 이면 두 방향 다).
- */
-function fridayExcludedRefs(raw, direction = 'out') {
-  const out = [];
-  for (const route of raw.routes) {
-    const table = route.byDay?.weekday;
-    if (table === null || table === undefined) continue;
-    for (const row of table.trips) {
-      if (!hasDepartureTime(row)) continue;
-      if (!offOn(row, 'fri')) continue;
-      if (direction !== 'all' && ((row['depCampus'] ?? null) !== null) !== (direction === 'out')) continue;
-      out.push({ route: route.name, time: row['depCampus'] ?? row['depStation'] ?? row['depTerminal'], seq: row['seq'] });
+      if (!keep(row)) continue;
+      const hub = HUB_KEYS.map((key) => timeOf(row[key])).find((time) => time !== null) ?? null;
+      const arrival = typeof row['arrCampus'] === 'string' && row['arrCampus'].trim() !== '' ? row['arrCampus'] : null;
+      const campus = timeOf(row['depCampus']);
+      const push = (direction, time) => out.push({ route: route.name, direction, time, seq: row['seq'] });
+      if (campus !== null) {
+        push('out', campus);
+        if (hub !== null && arrival !== null) push('in', hub);
+        continue;
+      }
+      const first = (table.keys ?? Object.keys(row)).filter((key) => !NON_STOP_KEYS.has(key)).map((key) => timeOf(row[key])).find((time) => time !== null) ?? null;
+      if ((hub ?? first) !== null) push('in', hub ?? first);
     }
   }
   return out;
 }
 
-/** 방향 칩 클릭(T38 §16-2 — 택1 · 해제 없음) — 눌린 방향이 그대로 선택이 된다(실제 사용자 경로). */
+/** 발행물에서 계산한 기대 편수 — 고른 정류장(기본 첫 정류장)·고른 방향(기본 `out` = 터미널 도착)만. */
+function expectedTripTotal(raw, dayType, weekdayCode, direction = 'out', stopId = defaultStopOf(raw)) {
+  return tripsOf(raw, dayType, stopId, (row) => !offOn(row, weekdayCode)).filter((trip) => direction === 'all' || trip.direction === direction).length;
+}
+
+/** 발행물에서 `금(X)` 로 구조화된 편(노선명 · 방향 · 출발시각 · 순번) — 사라짐 대조용. 방향별(`all` 이면 두 방향). */
+function fridayExcludedRefs(raw, direction = 'out', stopId = defaultStopOf(raw)) {
+  return tripsOf(raw, 'weekday', stopId, (row) => offOn(row, 'fri')).filter((trip) => direction === 'all' || trip.direction === direction);
+}
+
+/** 방향 머리 토글(2026-11-08 — 버튼 하나, 누를 때마다 뒤집힌다) — 이미 그 방향이면 누르지 않는다(실제 사용자 경로). */
 async function clickDirection(direction) {
   const clicked = await evaluate(`
-    const chip = document.querySelector('[data-testid="direction-chip"][data-direction="${direction}"]');
-    if (chip === null) return false;
-    chip.click();
+    const toggle = document.querySelector('[data-testid="direction-toggle"]');
+    if (toggle === null) return false;
+    if (toggle.dataset.direction !== '${direction}') toggle.click();
     return true;
   `);
   if (clicked !== true) return false;
@@ -435,15 +462,20 @@ async function main() {
         );
       } else {
         const expected = expectedTripTotal(raw, testCase.dayType, testCase.weekdayCode);
+        const expectedIn = expectedTripTotal(raw, testCase.dayType, testCase.weekdayCode, 'in');
         check(
-          `${testCase.label}: 시간표 행 = 그 날 실제 운행하는 편만 — 행 수 = 발행물 조건 대조 ${String(expected)}편`,
-          state.rowCount === expected,
-          `화면=${String(state.rowCount)}행 · 발행물 대조=${String(expected)}편`,
+          `${testCase.label}: 시간표 행 = 그 날 실제 운행하는 편만(기본 정류장 ${String(defaultStopOf(raw))} · 터미널 도착) — 행 수 = 발행물 조건 대조 ${String(expected)}편`,
+          state.rowCount === expected &&
+            state.selectedStop === defaultStopOf(raw) &&
+            state.toggle?.direction === 'out' &&
+            state.toggle?.countOut === expected &&
+            state.toggle?.countIn === expectedIn,
+          `화면=${String(state.rowCount)}행 · 발행물 대조=${String(expected)}편(학교 도착 ${String(expectedIn)}) · stop=${String(state.selectedStop)} toggle=${JSON.stringify(state.toggle)}`,
         );
         check(
-          `${testCase.label}: 소요시간 보조 문구가 값 있는 편에 붙는다(약 N분 소요)`,
-          state.rows.every((row) => row.detail === null || !/약 \d+분 소요/.test(row.detail) || /· 약 \d+분 소요$/.test(row.detail)),
-          JSON.stringify(state.rows.slice(0, 2).map((row) => row.detail)),
+          `${testCase.label}: 소요시간 칸은 값이 있을 때만 \`약 N분\` 형식으로 붙는다`,
+          state.rows.every((row) => row.duration === null || /^약 \d+분$/.test(row.duration)),
+          JSON.stringify(state.rows.slice(0, 2).map((row) => row.duration)),
         );
       }
       await captureViewport(testCase.shot);
@@ -475,10 +507,10 @@ async function main() {
     const fridayKeysIn = new Set(fridayIn.rows.map((row) => `${row.route}|${row.time}`));
     const mondayKeysIn = new Set(mondayIn.rows.map((row) => `${row.route}|${row.time}`));
 
-    /* §16-2 — 두 방향 캡처가 **각각 한 방향만** 담는지(섞임 0건) — 행의 방향 라벨(`학교에서 출발`/`학교로 도착`)로 센다. */
+    /* §16-2 — 두 방향 캡처가 **각각 한 방향만** 담는지(섞임 0건) — 행의 `data-direction` 으로 센다. */
     const mixOf = (state) => ({
-      out: (state?.rows ?? []).filter((row) => String(row.detail).includes('학교에서 출발')).length,
-      in: (state?.rows ?? []).filter((row) => String(row.detail).includes('학교로 도착')).length,
+      out: (state?.rows ?? []).filter((row) => row.direction === 'out').length,
+      in: (state?.rows ?? []).filter((row) => row.direction === 'in').length,
       total: state?.rowCount ?? 0,
     });
     const mixes = { mondayOut: mixOf(monday), mondayIn: mixOf(mondayIn), fridayOut: mixOf(friday), fridayIn: mixOf(fridayIn) };
@@ -503,7 +535,13 @@ async function main() {
       `금 전용=${JSON.stringify([...fridayKeys].filter((key) => !mondayKeys.has(key)))} · 금(학교 도착) 전용=${JSON.stringify([...fridayKeysIn].filter((key) => !mondayKeysIn.has(key)))}`,
     );
     const outRef = excludedOnFriday.find((ref) => ref.route === '아산(KTX)역' && ref.time === '10:20');
-    const inRef = excludedOnFridayAll.find((ref) => ref.route === '아산(KTX)역' && ref.time === '08:35');
+    const inRef = excludedOnFridayAll.find((ref) => ref.route === '아산(KTX)역' && ref.direction === 'in' && ref.time === '08:35');
+    const excludedOnFridayIn = fridayExcludedRefs(raw, 'in');
+    check(
+      '① 금요일(학교 도착) 행 수도 월요일보다 정확히 "금요일 미운행 편수(학교 도착)"만큼 적다',
+      mondayIn.rowCount - fridayIn.rowCount === excludedOnFridayIn.length && excludedOnFridayIn.length > 0,
+      `월=${String(mondayIn.rowCount)} 금=${String(fridayIn.rowCount)} · 발행물 금요일 미운행(학교 도착)=${String(excludedOnFridayIn.length)}`,
+    );
     check(
       '① 발행물 대조 대상이 있다 — 터미널 도착 10:20 · 학교 도착 08:35(둘 다 금(X))',
       outRef !== undefined && inRef !== undefined,
@@ -547,9 +585,9 @@ async function main() {
       JSON.stringify(mondayAllRows.flatMap((row) => row.tokens).slice(0, 6)),
     );
     check(
-      '③ 소요시간 문구가 실제로 화면에 보인다(약 N분 소요)',
-      mondayAllRows.some((row) => /약 \d+분 소요/.test(String(row.detail))),
-      JSON.stringify(mondayAllRows.slice(0, 3).map((row) => row.detail)),
+      '③ 소요시간 칸이 실제로 화면에 보인다(약 N분)',
+      mondayAllRows.some((row) => /^약 \d+분$/.test(String(row.duration))),
+      JSON.stringify(mondayAllRows.slice(0, 3).map((row) => row.duration)),
     );
     check(
       '④ 내부 플래그(needsReview·unknownNote)는 화면 텍스트에 0회',

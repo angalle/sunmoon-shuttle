@@ -218,7 +218,8 @@ const READ = `
   const rows = [...document.querySelectorAll('[data-testid="timetable-list"] [data-testid="timetable-row"]')];
   const cellTime = (row) => { const t = row.querySelector('.shuttle-departure__time'); return t === null ? null : (t.textContent || '').trim(); };
   const nextRow = rows.find((row) => row.dataset.next === 'true') ?? null;
-  const chips = [...document.querySelectorAll('[data-testid="direction-chip"]')];
+  const toggle = document.querySelector('[data-testid="direction-toggle"]');
+  const stopChips = [...document.querySelectorAll('[data-testid="stop-chip"]')];
   const clock = document.querySelector('[data-testid="app-clock"]');
   const notice = document.querySelector('[data-testid="day-notice"]');
   const sheet = document.querySelector('[data-testid="guide-sheet"]');
@@ -242,6 +243,7 @@ const READ = `
     emptyShown: document.querySelector('[data-testid="timetable-empty"]') !== null,
     times: rows.map(cellTime),
     directions: rows.map((row) => row.dataset.direction ?? null),
+    routes: rows.map((row) => row.dataset.route ?? null),
     tokens: rows.map((row) => row.dataset.token ?? ''),
     pastFlags: rows.map((row) => row.dataset.past === 'true'),
     nextCount: rows.filter((row) => row.dataset.next === 'true').length,
@@ -251,8 +253,17 @@ const READ = `
     dayTabIds: [...document.querySelectorAll('[data-testid="day-tabs"] [role="tab"]')].map((tab) => tab.id),
     // T27 §9-1 — 앱 셸 [지금]/[전체] 탭은 없다(화면 하나).
     appTabNodes: document.querySelectorAll('#shuttle-tab-now, #shuttle-tab-all, [data-testid="app-tabs"]').length,
-    // ── 방향 필터(시간표의 축) ──
-    chips: chips.map((chip) => ({ direction: chip.dataset.direction ?? null, pressed: chip.getAttribute('aria-pressed'), text: (chip.textContent || '').replace(/\\s+/g, ' ').trim() })),
+    // ── 정류장 칩 + 방향(시간표 머리 토글 하나 — 2026-11-08) ──
+    toggleCount: document.querySelectorAll('[data-testid="direction-toggle"]').length,
+    toggle: toggle === null ? null : {
+      direction: toggle.dataset.direction ?? null,
+      countIn: Number(toggle.dataset.countIn ?? '-1'),
+      countOut: Number(toggle.dataset.countOut ?? '-1'),
+      text: (toggle.textContent || '').replace(/\\s+/g, ' ').trim(),
+    },
+    stopChips: stopChips.map((chip) => ({ stop: chip.dataset.stop ?? null, count: Number(chip.dataset.count ?? '-1'), pressed: chip.getAttribute('aria-pressed'), text: (chip.textContent || '').replace(/\\s+/g, ' ').trim() })),
+    selectedStop: (() => { const chip = stopChips.find((c) => c.getAttribute('aria-pressed') === 'true'); return chip === undefined ? null : (chip.dataset.stop ?? null); })(),
+    altRows: document.querySelectorAll('[data-testid="timetable-row-alt"]').length,
     // ── T14 계약: 원본 노출 0 · 출처는 시트 안 1줄 ──
     sourceDetailsCount: sourceDetails.length,
     detailsCount: document.querySelectorAll('details').length,
@@ -286,6 +297,8 @@ const READ = `
 
 /** 페이지를 열고 본문(시간표 또는 빈 안내)이 그려질 때까지 기다린다. */
 async function open(url) {
+  // 저장된 화면 설정(요일·정류장·방향)은 날짜가 바뀌어도 유지된다(앱 결정) — 시나리오마다 **기본 상태**에서 시작하도록 비운다.
+  await cdp.send('Storage.clearDataForOrigin', { origin: new URL(url).origin, storageTypes: 'local_storage' });
   await cdp.send('Page.navigate', { url });
   const deadline = Date.now() + 25_000;
   let ready = false;
@@ -315,12 +328,22 @@ const weekdayCodeOf = (isoDate) => {
 };
 
 /**
- * 발행물에서 계산한 **그 요일 기대 행 수**(출발 시각이 있고 그 요일에 운행하는 편만 — 앱과 같은 필터).
- * T38 §16-2 — 화면은 **선택한 방향의 편만** 그린다. 기본 방향은 `터미널 도착`(`out` = `depCampus` 가 있는 편)이다.
- * 그래서 `direction`(기본 `out` = 앱 기본값)으로 방향까지 맞춰 센다.
+ * 발행물에서 계산한 **그 요일 기대 편 목록**(그 요일에 운행하는 편만 — 앱 `fullDayView` 와 같은 규칙).
+ * 2026-11-08 — 화면은 **고른 정류장(노선) 하나 · 고른 방향 하나**의 편만 그린다.
+ *  - 학교 출발 시각(`depCampus`)이 있으면 `out`(학교 → 정류장). 같은 행에 역·터미널 시각과 학교 도착이 함께 있으면
+ *    **왕복**이라 그 역·터미널 출발 `in` 편도 하나 더 있다.
+ *  - 학교 출발이 없으면 `in`(정류장 → 학교) — 출발 = 역·터미널 시각, 없으면 처음 시각이 적힌 중간 정류장.
+ * 스크립트 검증 전용 계산이다(앱 코드를 가져오지 않는다).
  */
-function expectedRowsOf(raw, dayType, weekdayCode, direction = 'out') {
-  const hasDeparture = (row) => (row['depCampus'] ?? row['depStation'] ?? row['depTerminal'] ?? null) !== null;
+const HUB_KEYS = ['depStation', 'depTerminal', 'viaOnyangStation'];
+const NON_STOP_KEYS = new Set(['seq', 'depCampus', 'arrCampus', 'note']);
+const timeOf = (value) => {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (match === null || Number(match[1]) > 23 || Number(match[2]) > 59) return null;
+  return `${match[1].padStart(2, '0')}:${match[2]}`;
+};
+function expectedTripsOf(raw, dayType, weekdayCode, stopId = defaultStopOf(raw)) {
   const offOn = (row) => {
     const service = row['service'];
     if (service === null || service === undefined) return false;
@@ -329,15 +352,47 @@ function expectedRowsOf(raw, dayType, weekdayCode, direction = 'out') {
     const dayScope = service['dayScope'] ?? null;
     return dayScope !== null && dayScope.length > 0 && !dayScope.includes(weekdayCode);
   };
-  // 앱과 같은 규칙: `depCampus` 가 있으면 터미널(역)로 가는 편(`out`), 없으면 학교로 오는 편(`in`).
-  // `all` 은 방향을 가리지 않는다(칩 편수 합 = 전체 대조용).
-  const matchesDirection = (row) => direction === 'all' || ((row['depCampus'] ?? null) !== null) === (direction === 'out');
-  return raw.routes.reduce((sum, route) => {
-    if (route.status === 'suspended') return sum;
+  const trips = [];
+  for (const route of raw.routes) {
+    if (route.status === 'suspended' || route.id !== stopId) continue;
     const table = route.byDay?.[dayType];
-    if (table === null || table === undefined) return sum;
-    return sum + table.trips.filter((row) => hasDeparture(row) && !offOn(row) && matchesDirection(row)).length;
-  }, 0);
+    if (table === null || table === undefined) continue;
+    for (const row of table.trips) {
+      if (offOn(row)) continue;
+      const hub = HUB_KEYS.map((key) => timeOf(row[key])).find((time) => time !== null) ?? null;
+      const arrival = typeof row['arrCampus'] === 'string' && row['arrCampus'].trim() !== '' ? row['arrCampus'] : null;
+      const campus = timeOf(row['depCampus']);
+      if (campus !== null) {
+        trips.push({ direction: 'out', time: campus });
+        if (hub !== null && arrival !== null) trips.push({ direction: 'in', time: hub });
+        continue;
+      }
+      const first = (table.keys ?? Object.keys(row)).filter((key) => !NON_STOP_KEYS.has(key)).map((key) => timeOf(row[key])).find((time) => time !== null) ?? null;
+      const origin = hub ?? first;
+      if (origin !== null) trips.push({ direction: 'in', time: origin });
+    }
+  }
+  return trips.sort((x, y) => (x.time < y.time ? -1 : x.time > y.time ? 1 : 0));
+}
+
+/** 기대 행 수 — 기본 방향은 앱 기본값 `터미널 도착`(out). `all` 은 두 방향 합. */
+function expectedRowsOf(raw, dayType, weekdayCode, direction = 'out', stopId = defaultStopOf(raw)) {
+  return expectedTripsOf(raw, dayType, weekdayCode, stopId).filter((trip) => direction === 'all' || trip.direction === direction).length;
+}
+
+/**
+ * 기본 정류장 — 저장값이 없으면 **첫 정류장**(앱 `resolveStopId`): 운행 중단이 아니고 어느 요일엔가 편이 있는 첫 노선.
+ */
+function defaultStopOf(raw) {
+  const route = raw.routes.find(
+    (entry) => entry.status !== 'suspended' && Object.values(entry.byDay ?? {}).some((table) => (table?.trips?.length ?? 0) > 0),
+  );
+  return route?.id ?? null;
+}
+
+/** 정류장 id → 이름(행의 `data-route` 는 노선 이름이다). */
+function stopNameOf(raw, stopId) {
+  return raw.routes.find((route) => route.id === stopId)?.name ?? null;
 }
 
 async function main() {
@@ -409,39 +464,44 @@ async function main() {
     const s1 = await evaluate(READ);
     check('① 상단 바: 오늘 날짜·현재 시각(KST, `·` 구분)', String(s1.clockText).includes('10월 6일 (화) · 08:00'), `clock=${String(s1.clockText)} datetime=${String(s1.clockDatetime)}`);
     check('① 오늘 안내줄 없음(안내문 없는 평일)', s1.notice === null, JSON.stringify(s1.notice));
-    // T38 §16-2 — 칩은 `학교 도착`·`터미널 도착` **2개**이고, **항상 정확히 1개가 선택**되어 있다(해제 불가).
-    //   기본값은 `터미널 도착`(out) — 목록은 그 방향 편만 담긴다(전체 115 → 91).
-    const s1Pressed = s1.chips.filter((chip) => chip.pressed === 'true');
+    // 2026-11-08 — 정류장 칩 줄에서 **정류장 1개**를 고르고(항상 1개 · `전체` 없음), 방향은 시간표 머리의
+    //   **토글 버튼 하나**(`direction-toggle`)가 정한다. 기본 = 첫 정류장 · `터미널 도착`(out). 목록은 그 정류장·방향 편만.
+    const stop = defaultStopOf(raw);
+    const stopName = stopNameOf(raw, stop);
+    const s1Pressed = s1.stopChips.filter((chip) => chip.pressed === 'true');
     check(
-      '① 방향 칩 2개(`학교 도착`·`터미널 도착`) · **기본 `터미널 도착` 1개 선택**(§16-2) · `전체` 문자열 0건',
-      s1.chips.length === 2 &&
-        s1.chips.map((chip) => chip.direction).join('|') === 'in|out' &&
+      '① 정류장 칩: **정확히 1개 선택**(기본 = 첫 정류장) · `전체` 칩 0건 · 방향 토글은 머리 버튼 1개(기본 out)',
+      s1.stopChips.length > 1 &&
         s1Pressed.length === 1 &&
-        s1Pressed[0].direction === 'out' &&
-        s1.chips.every((chip) => !String(chip.text).includes('전체')),
-      JSON.stringify(s1.chips),
+        s1.selectedStop === stop &&
+        s1.stopChips.every((chip) => !String(chip.text).includes('전체')) &&
+        s1.toggleCount === 1 &&
+        s1.toggle?.direction === 'out',
+      JSON.stringify({ stops: s1.stopChips.map((chip) => `${String(chip.stop)}:${String(chip.pressed)}`), toggle: s1.toggle, 기대: stop }),
     );
     check(
-      '① 본문 = **선택한 방향(터미널 도착)** 편 시간표(행 수 = 발행물 판정 편수 · 두 방향 섞임 0건)',
+      '① 본문 = **고른 정류장 · 고른 방향(터미널 도착)** 편 시간표(행 수 = 발행물 판정 편수 · 방향·정류장 섞임 0건)',
       s1.listDay === 'weekday' &&
         s1.listRows === s1Expected &&
         s1.listRows > 0 &&
-        [...new Set(s1.directions)].join('|') === 'out',
-      `day=${String(s1.listDay)} 화면=${String(s1.listRows)}행 · 발행물(out)=${String(s1Expected)}편 방향=${JSON.stringify([...new Set(s1.directions)])}`,
+        [...new Set(s1.directions)].join('|') === 'out' &&
+        [...new Set(s1.routes)].join('|') === stopName,
+      `day=${String(s1.listDay)} 화면=${String(s1.listRows)}행 · 발행물(${String(stop)}·out)=${String(s1Expected)}편 방향=${JSON.stringify([...new Set(s1.directions)])} 노선=${JSON.stringify([...new Set(s1.routes)])}`,
     );
     const s1All = expectedRowsOf(raw, 'weekday', weekdayCodeOf('2026-10-06'), 'all');
-    const s1ChipCounts = s1.chips.map((chip) => Number(String(chip.text).match(/(\d+)$/)?.[1] ?? '-1'));
-    const s1RowIn = s1.directions.filter((direction) => direction === 'in').length;
-    const s1RowOut = s1.directions.filter((direction) => direction === 'out').length;
+    const s1InData = expectedRowsOf(raw, 'weekday', weekdayCodeOf('2026-10-06'), 'in');
+    const s1StopCount = s1.stopChips.find((chip) => chip.stop === stop)?.count ?? -1;
     check(
-      '① 방향 칩 편수가 화면 행·발행물과 일치(학교 도착 N · 터미널 도착 N — 접미사 없음) · 합 = 전체',
-      s1.chips.map((chip) => String(chip.text).replace(/ \d+$/, '')).join('|') === '학교 도착|터미널 도착' &&
-        s1ChipCounts[1] === s1RowOut &&
-        s1ChipCounts[0] === s1All - s1RowOut &&
-        s1ChipCounts[0] + s1ChipCounts[1] === s1All &&
-        s1RowIn === 0,
-      JSON.stringify({ chips: s1.chips.map((chip) => chip.text), rows: { in: s1RowIn, out: s1RowOut }, data: { all: s1All, out: s1Expected } }),
+      '① 방향 토글 편수(`data-count-in`·`data-count-out`)가 화면 행·발행물과 일치 · 합 = 정류장 칩 편수 = 발행물 두 방향 합',
+      s1.toggle !== null &&
+        s1.toggle.countOut === s1.listRows &&
+        s1.toggle.countOut === s1Expected &&
+        s1.toggle.countIn === s1InData &&
+        s1.toggle.countIn + s1.toggle.countOut === s1All &&
+        s1StopCount === s1All,
+      JSON.stringify({ toggle: s1.toggle, rows: s1.listRows, stopChip: s1StopCount, data: { all: s1All, out: s1Expected, in: s1InData } }),
     );
+    check('① 좁은 화면(390px)에는 오른쪽 열(반대 방향) 행이 없다', s1.altRows === 0, `alt=${String(s1.altRows)}`);
     check('① 다음 출발 행이 정확히 하나 강조된다(§9-3)', s1.nextCount === 1, `count=${String(s1.nextCount)} next=${String(s1.nextTime)}`);
     check('① 강조 행 = 08:00 이후 첫 편(08:05)', s1.nextTime === '08:05', String(s1.nextTime));
     check(
@@ -483,35 +543,53 @@ async function main() {
     // ── T27 §9-1: 앱 셸 탭([지금]/[전체]) 없음 = 화면 하나 ────────────────────
     check('④ 앱 셸 탭([지금]/[전체])이 없다 — 화면 하나(§9-1)', s1.appTabNodes === 0, `nodes=${String(s1.appTabNodes)} tabs=${JSON.stringify(s1.dayTabIds)}`);
     const s1Shot = await captureViewport('T14-1-아침0800.png');
-    // ④ 방향 칩 즉시 반영(시간표 목록이 그 방향만 남는다) — 라벨은 T29 §11-1 의 새 문구(`학교 도착`/`터미널 도착`)
-    const s1OutExpected = s1.chips.find((chip) => chip.direction === 'out')?.text ?? '';
-    const s1InExpected = s1.chips.find((chip) => chip.direction === 'in')?.text ?? '';
+    // ④ 방향 토글 즉시 반영 — 머리를 누르면 반대 방향 편만 남고, 다시 누르면 되돌아온다(택1 · 해제 없음).
     check(
-      '④ 방향 칩 라벨이 `학교 도착`·`터미널 도착`(T37 §15-1 — `전체` 칩 없음 · 편수는 숫자만)',
-      s1.chips.map((chip) => String(chip.text).replace(/ \d+$/, '')).join('|') === '학교 도착|터미널 도착' &&
-        !s1.chips.some((chip) => String(chip.text).includes('전체')),
-      JSON.stringify(s1.chips.map((chip) => chip.text)),
+      '④ 방향 머리 라벨 = `학교 → <정류장>`(터미널 도착) · `전체` 문자열 없음',
+      String(s1.toggle?.text ?? '').includes(String(stopName)) && String(s1.toggle?.text ?? '').includes('학교') && !String(s1.toggle?.text ?? '').includes('전체'),
+      String(s1.toggle?.text),
     );
-    const s1Out = await clickChip('out');
-    check('④ 방향 칩(터미널 도착) 즉시 반영', s1Out.ok, s1Out.detail);
-    check('④ 방향 칩 편수 표기(터미널 도착 N)', /^터미널 도착 \d+$/.test(s1OutExpected.trim()), s1OutExpected);
-    check('④ 방향 칩 편수 표기(학교 도착 N)', /^학교 도착 \d+$/.test(s1InExpected.trim()), s1InExpected);
-    const s1In = await clickChip('in');
-    check('④ 방향 칩(학교 도착) 즉시 반영', s1In.ok, s1In.detail);
-    // T38 §16-2 — **해제가 없다**: 눌린 칩을 다시 눌러도 그 방향이 유지되고 목록 편수도 그대로다(자동 전환 0).
-    const s1Back = await clickChip('in');
+    const s1In = await clickToggle('in');
     check(
-      '④ 눌린 칩을 다시 눌러도(해제 시도) 선택 1개(`학교 도착`)가 유지된다 — §16-2 해제 불가',
-      s1Back.ok === true && s1Back.chips.filter((chip) => chip.pressed === 'true').length === 1,
-      `pressed=${JSON.stringify(s1Back.chips.map((chip) => chip.pressed))} rows=${String(s1Back.listRows)}`,
+      '④ 방향 토글(→ 학교 도착) 즉시 반영 — 행 수 = 발행물 학교 도착 편수 = 토글 count-in',
+      s1In.ok && s1In.listRows === s1InData && s1In.toggle?.countIn === s1InData,
+      `${s1In.detail} 기대=${String(s1InData)}`,
     );
-    // 기준 상태(기본 방향 `터미널 도착`)로 되돌린다 — 뒤 시나리오가 이 상태를 전제로 한다.
-    const s1Reset = await resetDirection();
+    const s1Out = await clickToggle('out');
     check(
-      '④ 기본 방향(`터미널 도착`) 복귀 — 목록 = 발행물 터미널 방향 편수',
-      s1Reset.ok === true && s1Reset.listRows === s1Expected,
-      `pressed=${JSON.stringify(s1Reset.chips.map((chip) => chip.pressed))} rows=${String(s1Reset.listRows)} 기대=${String(s1Expected)}`,
+      '④ 방향 토글(→ 터미널 도착) 다시 누르면 되돌아온다 — 목록 = 발행물 터미널 방향 편수',
+      s1Out.ok && s1Out.listRows === s1Expected,
+      `${s1Out.detail} 기대=${String(s1Expected)}`,
     );
+    // 정류장은 **해제가 없다**: 눌린 칩을 다시 눌러도 같은 정류장·같은 목록이 유지된다.
+    const s1Again = await clickStop(stop);
+    check(
+      '④ 눌린 정류장 칩을 다시 눌러도(해제 시도) 선택 1개가 유지되고 목록도 그대로다',
+      s1Again.stopChips.filter((chip) => chip.pressed === 'true').length === 1 &&
+        s1Again.selectedStop === stop &&
+        s1Again.listRows === s1Expected &&
+        s1Again.toggle?.direction === 'out',
+      `pressed=${JSON.stringify(s1Again.stopChips.map((chip) => chip.pressed))} rows=${String(s1Again.listRows)} 기대=${String(s1Expected)}`,
+    );
+    // 다른 정류장을 고르면 그 정류장 편만 남는다(행 수 = 발행물) — 뒤 시나리오를 위해 기본 정류장으로 되돌린다.
+    const otherStop = s1.stopChips.find((chip) => chip.stop !== stop && chip.count > 0)?.stop ?? null;
+    if (otherStop !== null) {
+      const s1Other = await clickStop(otherStop);
+      const otherExpected = expectedRowsOf(raw, 'weekday', weekdayCodeOf('2026-10-06'), 'out', otherStop);
+      check(
+        `④ 다른 정류장(${otherStop}) 칩 → 그 정류장 편만 · 행 수 = 발행물 편수`,
+        s1Other.selectedStop === otherStop &&
+          s1Other.listRows === otherExpected &&
+          [...new Set(s1Other.routes)].join('|') === stopNameOf(raw, otherStop),
+        `rows=${String(s1Other.listRows)} 기대=${String(otherExpected)} 노선=${JSON.stringify([...new Set(s1Other.routes)])}`,
+      );
+      const s1Reset = await clickStop(stop);
+      check(
+        '④ 기본 정류장 복귀 — 목록 = 발행물 터미널 방향 편수',
+        s1Reset.selectedStop === stop && s1Reset.toggle?.direction === 'out' && s1Reset.listRows === s1Expected,
+        `stop=${String(s1Reset.selectedStop)} rows=${String(s1Reset.listRows)} 기대=${String(s1Expected)}`,
+      );
+    }
 
     // ── 시나리오 ②: 개천절 대체휴일 10:00 (2026-10-05 월 · 일요일 시간표) ────────
     const s2Now = '2026-10-05T10:00:00+09:00';
@@ -567,7 +645,8 @@ async function main() {
       s3b.listDay === 'weekday' && s3b.listRows === s3bExpected,
       `day=${String(s3b.listDay)} 화면=${String(s3b.listRows)}행 · 발행물=${String(s3bExpected)}편`,
     );
-    check('③ 00:01 첫 남은 편(07:30)이 강조되고 지난 편이 없다', s3b.nextCount === 1 && s3b.nextTime === '07:30' && s3b.pastFlags.every((flag) => flag === false), `next=${String(s3b.nextTime)} past=${JSON.stringify(s3b.pastFlags.slice(0, 3))}`);
+    const s3bFirst = expectedTripsOf(raw, 'weekday', weekdayCodeOf('2026-10-06')).find((trip) => trip.direction === 'out')?.time ?? null;
+    check(`③ 00:01 첫 남은 편(발행물 첫 편 ${String(s3bFirst)})이 강조되고 지난 편이 없다`, s3b.nextCount === 1 && s3b.nextTime === s3bFirst && s3b.pastFlags.every((flag) => flag === false), `next=${String(s3b.nextTime)} past=${JSON.stringify(s3b.pastFlags.slice(0, 3))}`);
     const s3bShot = await capture('T12-4-자정경계-0001.png');
 
     // ── ③c: 안내문 없는 평일 23:59 — 오늘 종료 안내 + 다음 운행(내일) ─────────────
@@ -647,9 +726,9 @@ async function main() {
       } else {
         const expected = expectedRowsOf(raw, String(testCase.dayType), weekdayCodeOf(String(testCase.now).slice(0, 10)));
         check(
-          `${testCase.label}: 시간표 행 수 = 발행물 판정 편수 + 방향 칩 2개(T37 §15-1)`,
-          state.listDay === testCase.dayType && state.listRows === expected && state.chips.length === 2,
-          `day=${String(state.listDay)} 화면=${String(state.listRows)}행 · 발행물=${String(expected)}편 chips=${String(state.chips.length)}`,
+          `${testCase.label}: 시간표 행 수 = 발행물 판정 편수(고른 정류장·방향) + 방향 토글 1개`,
+          state.listDay === testCase.dayType && state.listRows === expected && state.toggleCount === 1 && state.toggle?.countOut === expected,
+          `day=${String(state.listDay)} 화면=${String(state.listRows)}행 · 발행물=${String(expected)}편 toggle=${JSON.stringify(state.toggle)}`,
         );
         check(`${testCase.label}: 안내줄 없음(안내문 없는 날)`, state.notice === null, JSON.stringify(state.notice));
       }
@@ -676,7 +755,7 @@ async function main() {
 
     info(`시나리오 스크린샷: ${[s1Shot, s2Shot, s3aShot, s3bShot, s4Shot].map((path) => path.slice(ROOT.length)).join(' · ')}`);
     info(`T13 스크린샷: ${t13Shots.map((path) => path.slice(ROOT.length)).join(' · ')}`);
-    info(`평일 08:00 시간표: ${JSON.stringify({ day: s1.listDay, rows: s1.listRows, 기대: s1Expected, next: s1.nextTime, chips: s1.chips.map((chip) => chip.text) })}`);
+    info(`평일 08:00 시간표: ${JSON.stringify({ day: s1.listDay, rows: s1.listRows, 기대: s1Expected, next: s1.nextTime, toggle: s1.toggle })}`);
     info(`대체휴일 10:00 시간표: ${JSON.stringify({ day: s2.listDay, rows: s2.listRows, 기대: s2Expected, next: s2.nextTime, notice: s2.notice?.text })}`);
     info(`자정 경계: 23:59=${JSON.stringify({ clock: s3a.clockText, next: s3a.nextTime, notice: s3a.notice?.kind })} / 00:01=${JSON.stringify({ clock: s3b.clockText, next: s3b.nextTime, day: s3b.listDay, rows: s3b.listRows })}`);
     info(`오늘 실측: ${JSON.stringify({ clock: s4.clockText, notice: s4.notice?.text, day: s4.listDay, rows: s4.listRows })}`);
@@ -717,51 +796,36 @@ function ascending(times) {
 }
 
 /**
- * 방향 칩을 누르고 그 방향만 남는지 확인한다(즉시 반영 검증 — §9-1 로 칩은 시간표의 축이 됐다).
- * 칩 상태(pressed)와 **시간표 목록의 방향**을 함께 실측한다.
+ * 방향 머리 토글을 눌러 `direction` 쪽으로 뒤집고, 목록이 그 방향만 담는지 실측한다(즉시 반영).
+ * 토글은 누를 때마다 반대 방향이 된다 — 이미 그 방향이면 누르지 않는다.
  */
-/**
- * T38 §16-2 — **기본 방향(`터미널 도착` = out)으로 되돌린다.**
- * 방향은 택1이라 "해제"가 없다: 예전 `clearFilter`(눌린 칩을 다시 눌러 해제)는 §16-2 에서 성립하지 않는다.
- * 기본 칩을 누른 뒤 **정확히 1개가 눌려 있고 그 방향이 `out`** 인지 실측한다.
- */
-async function resetDirection() {
-  await evaluate(`
-    const chip = document.querySelector('[data-testid="direction-chip"][data-direction="out"]');
-    if (chip !== null && chip.getAttribute('aria-pressed') !== 'true') chip.click();
+async function clickToggle(direction) {
+  const clicked = await evaluate(`
+    const toggle = document.querySelector('[data-testid="direction-toggle"]');
+    if (toggle === null) return false;
+    if (toggle.dataset.direction !== '${direction}') toggle.click();
     return true;
   `);
+  if (clicked !== true) return { ok: false, detail: '방향 토글 없음', listRows: -1, toggle: null };
   await delay(200);
   const state = await evaluate(READ);
-  const pressed = state.chips.filter((chip) => chip.pressed === 'true');
-  const pressedOut = pressed.length === 1 && pressed[0].direction === 'out';
+  const allSame = state.listRows > 0 && state.directions.every((value) => value === direction);
   return {
     ...state,
-    ok: pressedOut && state.listRows > 0,
-    detail: `pressed=${JSON.stringify(state.chips.map((chip) => chip.pressed))} 방향=${pressed.map((chip) => chip.direction).join(',') || '없음'} 시간표=${String(state.listRows)}행`,
+    ok: state.toggle?.direction === direction && allSame,
+    detail: `toggle=${String(state.toggle?.direction)} 시간표=${String(state.listRows)}행 방향=${JSON.stringify([...new Set(state.directions)].slice(0, 3))}`,
   };
 }
 
-async function clickChip(direction) {
-  const clicked = await evaluate(`
-    const chip = document.querySelector('[data-testid="direction-chip"][data-direction="${direction}"]');
-    if (chip === null) return false;
-    chip.click();
+/** 정류장 칩을 누르고 화면 상태를 읽는다. */
+async function clickStop(stopId) {
+  await evaluate(`
+    const chip = document.querySelector('[data-testid="stop-chip"][data-stop="${stopId}"]');
+    if (chip !== null) chip.click();
     return true;
   `);
-  if (clicked !== true) return { ok: false, detail: `칩 없음(${direction})` };
   await delay(200);
-  const state = await evaluate(READ);
-  const chip = state.chips.find((entry) => entry.direction === direction);
-  const directions = state.directions;
-  const rows = state.listRows;
-  // T37 §15-1 — 값은 `in`/`out` 두 가지다(`all` 칩 없음). 클릭하면 그 방향만 남는다.
-  const allSame = rows > 0 && directions.every((value) => value === direction);
-  return {
-    ...state,
-    ok: chip?.pressed === 'true' && allSame,
-    detail: `pressed=${String(chip?.pressed)} 시간표=${String(rows)}행 방향=${JSON.stringify([...new Set(directions)].slice(0, 3))}`,
-  };
+  return evaluate(READ);
 }
 
 function kstNow() {
