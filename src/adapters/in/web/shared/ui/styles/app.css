@@ -234,6 +234,15 @@ body {
   margin: 0;
 }
 
+.shuttle-strip + .shuttle-strip {
+  margin-top: var(--space-1);
+}
+
+.shuttle-timetable__holiday {
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-sm);
+}
+
 /* 요일 탭·방향 필터(시간표의 축) — T29 §11-1 부터는 **상단 고정 영역**(.shuttle-fixed)의 2·3줄이다 */
 .shuttle-fixed {
   flex: 0 0 auto;
@@ -502,7 +511,8 @@ body {
 }
 
 /* 선택 = 틸 톤 면 + 틸 글자 + 굵기 600 + 하단 2px 틸 라인 (색만으로 전달하지 않는다) */
-.shuttle-tab[aria-selected='true'] {
+.shuttle-tab[aria-selected='true'],
+.shuttle-tab[aria-checked='true'] {
   background: var(--color-accent-soft);
   color: var(--color-accent);
   border-bottom-color: var(--color-accent);
@@ -1884,4 +1894,32 @@ button.shuttle-dirhead:active .shuttle-dirhead__arrow {
     overscroll-behavior: contain;
     scrollbar-width: none;
   }
+}
+
+/* ─────────────── 설정 시트(⚙ · 2026-11-23 화면 테마) ─────────────── */
+/* 선택지 3개 — 요일 탭과 같은 등폭 세그먼트(선택 = .shuttle-tab[aria-checked='true']) */
+.shuttle-segment {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  height: var(--day-tab-height);
+  background: var(--color-surface-alt);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.shuttle-settings__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.shuttle-settings__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-row-meta);
+}
+
+/* 톱니바퀴 아이콘 버튼 — 라벨 문자열이 비어 있어 아이콘만 가운데 */
+.shuttle-appbar .shuttle-appbar__info svg {
+  flex: 0 0 auto;
 }

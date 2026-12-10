@@ -39,7 +39,7 @@
  * - 구조 변경(데이터 로드·요일 선택·날짜 변경) → 전체 재렌더 + 자동 스크롤.
  * - 시각만 변경(60초 틱) → 상단 바 시계와 행 상태(dim·강조·토큰)만 다시 그린다(스크롤 없음).
  */
-import { el, replaceChildren } from '../../../shared/lib/dom';
+import { el, replaceChildren, svgIcon } from '../../../shared/lib/dom';
 import { formatKstHeaderClock } from '../../../shared/lib/format';
 import { button } from '../../../shared/ui/atoms/Button';
 import { spinner } from '../../../shared/ui/atoms/Spinner';
@@ -48,7 +48,7 @@ import { dayTypeFromDate } from '../../../../../../domain/rules/dayType';
 import { formatIsoDate, kstDayFromInstant } from '../../../../../../domain/rules/kst';
 import {
   DEFAULT_DIRECTION_SELECTION,
-  dayNoticeLine,
+  dayNoticeLines,
   dayTabs,
   dayTabsWithoutModel,
   freshnessView,
@@ -75,6 +75,9 @@ import { toast } from '../components/molecules/Toast';
 import { dailyTimetable } from '../components/organisms/DailyTimetable';
 import { dayNotice } from '../components/organisms/DayNotice';
 import { guideSheet } from '../components/organisms/GuideSheet';
+import { settingsSheet } from '../components/organisms/SettingsSheet';
+import { readThemePreference, setThemePreference } from '../../../shared/lib/theme';
+import { safeLocalStorage } from '../../../shared/lib/storage';
 import { moveButtons, updateMapButton } from '../components/molecules/MoveButtons';
 import { openNaverRoute } from '../api/naverMap';
 import { naverRouteLinks, routeEnds } from '../data/mapLinks';
@@ -91,6 +94,10 @@ const ALT_LIST_HEADING_ID = 'shuttle-timetable-heading-alt';
 const WIDE_QUERY = '(min-width: 56.25rem)';
 const GUIDE_HEADING_ID = 'shuttle-guide-heading';
 const GUIDE_NOTICE_HEADING_ID = 'shuttle-guide-notice-heading';
+const SETTINGS_HEADING_ID = 'shuttle-settings-heading';
+/** 톱니바퀴(설정) 아이콘 — 장식. 이름은 버튼의 aria-label 이 갖는다. */
+const GEAR_PATH =
+  'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z';
 const SOURCE_HEADING_ID = 'shuttle-source-heading';
 
 /** 사용자가 직접 스크롤한 뒤 자동 스크롤을 쉬는 시간(ms) — docs/07 §9-3 */
@@ -199,6 +206,8 @@ export function createSchedulePage(
   const wideQuery = typeof window.matchMedia === 'function' ? window.matchMedia(WIDE_QUERY) : null;
   const isWide = (): boolean => wideQuery?.matches === true;
   const sheetHost = host('sheet-host');
+  /** 설정 시트 자리 — 상태와 무관해 처음에 그리고 다시 그리지 않는다. */
+  const settingsHost = host('settings-host');
   /** 하단 안내(토스트) 자리 — 이동 버튼 **위쪽**에 뜬다(§11-2). 여는 책임은 페이지, 배치는 CSS. */
   const toastHost = host('toast-host');
 
@@ -214,6 +223,18 @@ export function createSchedulePage(
     },
   });
   infoNode.classList.add('shuttle-appbar__info');
+  /** 설정(⚙) — 화면 테마(자동·라이트·다크) 시트를 연다(2026-11-23). */
+  const settingsNode = button({
+    label: '',
+    variant: 'secondary',
+    ariaLabel: UI_TEXT.settingsOpenLabel,
+    testid: 'app-settings',
+    leading: svgIcon([{ kind: 'path', d: GEAR_PATH }, { kind: 'circle', cx: 12, cy: 12, r: 3 }], { size: '20' }),
+    onClick: () => {
+      setSettingsOpen(true);
+    },
+  });
+  settingsNode.classList.add('shuttle-appbar__info');
   // 새로고침 버튼은 두지 않는다(2026-11-08 사용자 결정) — 데이터는 진입·복귀 때 자동으로 다시 읽고(SWR), 오프라인이면 캐시를 쓴다.
 
   /** ② 스플래시 — 진입 시 표시, 데이터가 준비되면 페이드아웃(최소 1.2s · 최대 2.5s). */
@@ -242,7 +263,7 @@ export function createSchedulePage(
       // 앱 이름·로고는 화면에 내보내지 않는다(§9-2 — 스플래시가 이미 보여줬다). 낭독기용 제목만 남긴다.
       el('h1', { class: 'shuttle-sr-only', text: UI_TEXT.appTitle }),
       clockNode,
-      el('div', { class: 'shuttle-appbar__actions' }, [infoNode]),
+      el('div', { class: 'shuttle-appbar__actions' }, [infoNode, settingsNode]),
     ]),
     // 상단 1줄 안내(운행 없음·대체·오늘 종료)·오류 배너 — 날짜·시각 바로 아래(2026-11-08). 예전 자리(고정 영역과 시간표 사이)는
     // 표 머리와 시간표를 갈라 놓았다. 비어 있으면 자리를 차지하지 않는다(CSS :has).
@@ -259,6 +280,7 @@ export function createSchedulePage(
     scroller,
     toastHost,
     sheetHost,
+    settingsHost,
     splashNode,
   ]);
   replaceChildren(root, [appNode]);
@@ -282,6 +304,34 @@ export function createSchedulePage(
     sheet.setAttribute('hidden', '');
     root.querySelector<HTMLElement>('[data-testid="app-info"]')?.focus();
   };
+
+  /* ── 설정 시트(⚙) — 화면 테마. 고른 값은 이 기기에만 저장한다(shared/lib/theme.ts) ── */
+  const themeStorage = safeLocalStorage();
+  let settingsOpen = false;
+  const setSettingsOpen = (open: boolean): void => {
+    settingsOpen = open;
+    const sheet = settingsHost.querySelector<HTMLElement>('[data-testid="settings-sheet"]');
+    if (sheet === null) return;
+    if (open) {
+      sheet.removeAttribute('hidden');
+      sheet.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
+      return;
+    }
+    sheet.setAttribute('hidden', '');
+    settingsNode.focus();
+  };
+  replaceChildren(settingsHost, [
+    settingsSheet({
+      headingId: SETTINGS_HEADING_ID,
+      theme: readThemePreference(themeStorage),
+      onThemeChange: (theme) => {
+        setThemePreference(themeStorage, theme);
+      },
+      onClose: () => {
+        setSettingsOpen(false);
+      },
+    }),
+  ]);
 
   /* ── 하단 안내(토스트) — `현재 시간으로` 의 짧은 안내 (§15-2 · T37) ──
    *  · 액션 버튼이 **없다**(되묻지 않는다) · 탭하거나 Escape 로 즉시 닫힘
@@ -330,6 +380,11 @@ export function createSchedulePage(
     if (toastHost.firstChild !== null) {
       event.preventDefault();
       closeToast();
+      return;
+    }
+    if (settingsOpen) {
+      event.preventDefault();
+      setSettingsOpen(false);
       return;
     }
     if (guideOpen) {
@@ -786,10 +841,10 @@ export function createSchedulePage(
     if (hadFocus) root.querySelector<HTMLElement>(`[data-testid="stop-chip"][data-stop="${stopId ?? ''}"]`)?.focus();
   };
 
-  /** ① 상단 바 아래 최소 1줄(운행 없음 · 대체 · 방학 · 오늘 종료) — 동시에 1줄(§9-4). */
+  /** ① 상단 바 아래 안내줄(운행 없음 · 대체 · 시험 · 방학 · 갱신 지연 · 오늘 종료 — 최대 2줄). */
   const renderNoticeLine = (state: ScheduleState): void => {
-    const line = dayNoticeLine(state);
-    replaceChildren(noticeHost, [line === null ? null : dayNotice({ line })]);
+    const lines = dayNoticeLines(state);
+    replaceChildren(noticeHost, lines.map((line) => dayNotice({ line })));
   };
 
   /** 정보 시트(ⓘ) — 본문에서 걷어낸 것들의 목적지(§9-5). 모델이 있을 때만 내용을 그린다. */

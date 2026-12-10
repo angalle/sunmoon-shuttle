@@ -4425,7 +4425,7 @@
     {
       "kind": "vacation",
       "label": "방학",
-      "start": null,
+      "start": "2026-12-15",
       "end": null,
       "timetableSource": "https://lily.sunmoon.ac.kr/Page2/About/About08_04_03_01_01.aspx",
       "periodSearch": {
@@ -4433,12 +4433,17 @@
         "result": "not-found",
         "evidenceQuote": "방학 시간표 승강장 위치안내 통학버스 / 셔틀버스 / 시내버스 현재는 2026-2학기 시간표로 운행되고 있습니다. 학기중 시간표를 확인해주시기 바랍니다. 감사합니다. 게재된 자료의 내용 또는 운영에 대한 개선 사항이 있을 시 콘텐츠 관리 담당자에게 연락하시기 바랍니다. 콘텐츠 관리 담당 : 학생지원팀 Tel : 041-530-2152 최근 업데이트 : 20"
       },
-      "note": "원본 방학 시간표 페이지(data/raw/terms/2026-2학기-방학.html) 본문에 기간 문구가 없다 — 기간 미채움(추측 금지)",
+      "note": "학사일정(academicEvents)으로 방학 시작일을 채움 — 끝은 다음 학년도 학사력 필요(추측 금지)",
       "sourceQuote": "방학 시간표",
       "sourcePage": "data/raw/2026-2학기-asan-ktx-평일.html",
       "extractedBy": "rule",
       "confidence": 0.5,
-      "needsReview": true
+      "needsReview": false,
+      "calendarSource": {
+        "file": "data/raw/calendar/2026학년도-학사력.txt",
+        "startQuote": "◉ 15(화) 동계방학/계절학기 시작",
+        "endQuote": null
+      }
     }
   ],
   "notices": [
@@ -5651,8 +5656,8 @@
   "source": {
     "url": "https://lily.sunmoon.ac.kr/Page2/About/About08_04_01.aspx",
     "sourceUpdatedAt": "2026-08-20",
-    "fetchedAt": "2026-11-08T17:18:24+09:00",
-    "contentHash": "sha256:7a088cd3e1c6724ec8019903adf661b5300d0aa93f202ea08437ca845c479bd8",
+    "fetchedAt": "2026-12-07T14:05:28+09:00",
+    "contentHash": "sha256:5ca1c68cef8b1747c60342bb0d1c79e118527dabfcb7b9685be37f0cbe398712",
     "pages": [
       {
         "routeId": "asan-ktx",
@@ -5727,26 +5732,26 @@
       "termSources": [
         "data/raw/terms/2026-2학기-방학.html"
       ],
-      "model": "deepseek-v4-flash",
-      "provider": "api",
+      "model": null,
+      "provider": "rule-only",
       "promptTemplateSha256": "sha256:56f3dc0016a06000f9590ad98aab7d3f9cc28c9c3f57efed11df275cb0aa7c06",
       "promptChars": 2024,
-      "aiStatus": "ok",
+      "aiStatus": "disabled",
       "aiError": null,
-      "calls": 2,
+      "calls": 0,
       "truncated": 0,
-      "promptTokens": 1450,
-      "completionTokens": 1098,
-      "totalTokens": 2548,
+      "promptTokens": 0,
+      "completionTokens": 0,
+      "totalTokens": 0,
       "fallbackReason": null,
       "candidates": 25,
       "ruleEntries": 11,
-      "aiDrafts": 15,
+      "aiDrafts": 0,
       "aiAccepted": 0,
-      "aiDropped": 5,
+      "aiDropped": 0,
       "aiRepairs": 0,
-      "aiConflicts": 10,
-      "needsReview": 1,
+      "aiConflicts": 0,
+      "needsReview": 0,
       "dedupedNotices": 1,
       "reviewReasons": [],
       "gaps": [
@@ -5789,14 +5794,14 @@
       ],
       "aiExtract": {
         "pagesSent": 0,
-        "pagesSkippedByHash": 10,
+        "pagesSkippedByHash": 0,
         "calls": 0,
         "totalTokens": 0,
-        "agreedRows": 78,
-        "rawAgreedRows": 78,
-        "disagreedRows": 70,
-        "rawDisagreedRows": 70,
-        "keyShiftRows": 70,
+        "agreedRows": 0,
+        "rawAgreedRows": 0,
+        "disagreedRows": 0,
+        "rawDisagreedRows": 0,
+        "keyShiftRows": 0,
         "nullMismatchRows": 0,
         "contradictedRows": 0,
         "rowSetMismatchRows": 0,
@@ -5821,12 +5826,12 @@
           "vacation-start": 2
         },
         "ai": {
-          "status": "ok",
-          "provider": "api",
-          "model": "deepseek-v4-flash",
+          "status": "disabled",
+          "provider": "rule-only",
+          "model": null,
           "promptTemplateSha256": "sha256:dc510095040438e4a82575169d0a49f42f0aa585181bd4d81ab5c1d8aed7cafd",
-          "calls": 1,
-          "agreed": 72,
+          "calls": 0,
+          "agreed": 0,
           "adopted": [],
           "conflicts": [],
           "missing": 0,

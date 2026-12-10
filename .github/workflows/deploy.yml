@@ -1,7 +1,7 @@
 # deploy.yml — GitHub Pages 배포 파이프라인 (T3 · infraprojectcreator)
 #
 # 계약: docs/01-architecture.md §6(배포) · docs/02-monitoring.md §5(배포 전 스모크)
-# 흐름: main push → npm ci → 경계 검사 → 테스트 → 빌드 → Pages(공식 Actions) 배포
+# 흐름: main push → npm ci → 경계 검사 → 테스트 → 빌드 → 앱 OTA 묶음 → Pages(공식 Actions) 배포
 # 불변식: **테스트(또는 경계 검사)가 실패하면 배포 잡은 실행되지 않는다** — 깨진 데이터/앱 배포 금지.
 #         (build 잡이 실패하면 needs: build 로 deploy 잡이 skipped 된다.)
 # 비용: public 저장소의 표준 러너·Pages 는 0원(docs/02-monitoring.md §7).
@@ -66,6 +66,11 @@ jobs:
           else
             echo "::warning title=계약 데이터 없음::data/timetable.json 미존재(T2 진행 중) — 앱 번들만 배포한다."
           fi
+
+      # 앱(Android·iOS) 라이브 업데이트 묶음 — 같은 dist 를 zip 으로 묶어 ota/ 에 둔다(scripts/make_ota_bundle.mjs).
+      # 앱은 켜질 때 ota/latest.json 을 보고 새 묶음을 받아, 다음 실행부터 쓴다(src/adapters/in/web/app/liveUpdate.ts).
+      - name: 앱 라이브 업데이트 묶음 (dist/ota/)
+        run: node scripts/make_ota_bundle.mjs
 
       - name: Pages 설정 (사이트가 이미 있으면 그대로 사용)
         uses: actions/configure-pages@v6

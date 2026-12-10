@@ -208,21 +208,36 @@ function main(): void {
 
   /* ③ 방학 기간 ----------------------------------------------------------- */
   lines.push('');
-  lines.push('  [방학 기간] periodSearch 결과');
+  lines.push('  [방학 기간] periodSearch / calendarSource 결과');
   const vacation = asRecords(published['terms']).find((term) => term['kind'] === 'vacation');
   if (vacation === undefined) {
     check('방학 term 존재', false, 'terms[] 에 vacation 이 없다');
   } else {
     const period = (vacation['periodSearch'] ?? null) as Json | null;
+    const cal = (vacation['calendarSource'] ?? null) as Json | null;
     info(`start=${JSON.stringify(vacation['start'])} end=${JSON.stringify(vacation['end'])} result=${String(period?.['result'] ?? '(없음)')}`);
     info(`file=${String(period?.['file'] ?? '(없음)')}`);
     info(`evidenceQuote=${JSON.stringify(period?.['evidenceQuote'] ?? null)}`);
-    const consistent = period === null
-      ? vacation['start'] === null && vacation['end'] === null
-      : period['result'] === 'found'
-        ? vacation['start'] !== null && vacation['end'] !== null
-        : vacation['start'] === null && vacation['end'] === null;
-    check('periodSearch 결과와 기간 필드가 일치한다(추측 금지)', consistent);
+    if (cal !== null) info(`calendarSource=${JSON.stringify(cal)}`);
+    const hasValidCalendar =
+      cal !== null &&
+      typeof cal['startQuote'] === 'string' &&
+      vacation['start'] !== null &&
+      asRecords(published['academicEvents']).some(
+        (event) =>
+          event['kind'] === 'vacation-start' &&
+          event['start'] === vacation['start'] &&
+          event['sourceQuote'] === cal['startQuote'],
+      );
+    const consistent =
+      cal !== null
+        ? hasValidCalendar
+        : period === null
+          ? vacation['start'] === null && vacation['end'] === null
+          : period['result'] === 'found'
+            ? vacation['start'] !== null && vacation['end'] !== null
+            : vacation['start'] === null && vacation['end'] === null;
+    check('방학 기간 출처(periodSearch/calendarSource)와 기간 필드가 일치한다(추측 금지)', consistent);
   }
 
   check('schemaVersion = 3', published['schemaVersion'] === 3, String(published['schemaVersion']));

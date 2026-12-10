@@ -18,7 +18,7 @@ export interface DayNoticeProps {
 
 export function dayNotice(props: DayNoticeProps): HTMLElement {
   const { line } = props;
-  const tone = line.kind === 'no-service' ? 'warn' : 'info';
+  const tone = line.kind === 'no-service' || line.kind === 'stale-schedule' ? 'warn' : 'info';
   const vacation = line.kind === 'vacation';
   return el(
     'div',

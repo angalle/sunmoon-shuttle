@@ -1,0 +1,164 @@
+# App Store(TestFlight) 자동 배포 — 태그(v*) push 시 iOS 앱을 빌드·서명해 App Store Connect 에 올린다.
+# play-release.yml 과 같은 태그로 함께 돈다 → 태그 하나로 Android(Play 비공개 테스트) + iOS(TestFlight).
+#
+#   git tag -a v1.0.4 -m "…" && git push origin v1.0.4
+#   Actions 탭 → ios-release → Run workflow (버전 입력)
+#
+# 버전: v1.0.4 → MARKETING_VERSION 1.0.4 · CURRENT_PROJECT_VERSION 10004 (Android versionCode 와 같은 규칙).
+# 서명: Xcode 자동 서명 + App Store Connect API 키(-allowProvisioningUpdates). 인증서·프로비저닝 파일을 시크릿에 두지 않는다.
+#       배포 인증서는 Apple 클라우드가 관리한다 → API 키 역할이 **관리자(Admin)** 여야 한다.
+# 시크릿(등록 방법: ios/README.md "TestFlight 자동 배포"): 하나라도 없으면 시뮬레이터 빌드만 하고 업로드는 건너뛴다.
+#   APPSTORE_API_KEY_ID · APPSTORE_API_ISSUER_ID · APPSTORE_API_PRIVATE_KEY(.p8 내용) · APPLE_TEAM_ID
+# 화면만 바뀐 배포는 이 워크플로가 필요 없다 — main push 의 앱 라이브 업데이트(deploy.yml · ota/)로 간다.
+name: ios-release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '버전(예: 1.0.4) — 비우면 현재 태그'
+        type: string
+        required: false
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: 체크아웃
+        uses: actions/checkout@v7
+
+      - name: Xcode (최신 안정판)
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: 버전 계산
+        id: ver
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          raw="${INPUT_VERSION:-}"
+          if [ -z "$raw" ] && [ "${GITHUB_REF_TYPE}" = "tag" ]; then raw="${GITHUB_REF_NAME#v}"; fi
+          if ! [[ "$raw" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error title=버전 형식::'$raw' — 태그 v1.2.3 또는 수동 입력 1.2.3 만 받습니다."; exit 1
+          fi
+          code=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
+          echo "name=$raw" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "버전: $raw (빌드 $code)"
+
+      - name: 시크릿 확인 (값은 보지 않고 있는지만)
+        id: secrets
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          P8: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          missing=()
+          [ -n "$KEY_ID" ] || missing+=(APPSTORE_API_KEY_ID)
+          [ -n "$ISSUER" ] || missing+=(APPSTORE_API_ISSUER_ID)
+          [ -n "$P8" ] || missing+=(APPSTORE_API_PRIVATE_KEY)
+          [ -n "$TEAM" ] || missing+=(APPLE_TEAM_ID)
+          if [ ${#missing[@]} -eq 0 ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=시크릿 없음 — 업로드 건너뜀::${missing[*]} (등록 방법: ios/README.md \"TestFlight 자동 배포\")"
+          fi
+
+      - name: 의존성 설치 · 테스트
+        run: |
+          npm ci
+          npm run test
+
+      - name: 웹 빌드 + 계약 데이터 동봉 + Capacitor 동기화
+        run: |
+          set -euo pipefail
+          npm run build
+          mkdir -p dist/data
+          cp data/timetable.json dist/data/timetable.json
+          ./node_modules/.bin/cap sync ios
+          test -f ios/App/App/public/data/timetable.json
+
+      - name: 시뮬레이터 빌드 (시크릿이 없을 때 — 컴파일만 확인)
+        if: steps.secrets.outputs.ready != 'true'
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -5
+
+      - name: API 키 준비 (러너 임시 폴더 · 잡이 끝나면 사라짐)
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          P8: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/AuthKey_${KEY_ID}.p8"
+          printf '%s\n' "$P8" > "$key"
+          chmod 600 "$key"
+          echo "KEY_PATH=$key" >> "$GITHUB_ENV"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${TEAM}</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          EOF
+
+      - name: 아카이브 (Release · 자동 서명)
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION=${{ steps.ver.outputs.name }} CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.code }} \
+            archive | tail -20
+
+      - name: App Store Connect 업로드 (TestFlight)
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          ISSUER: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
+            | tail -20
+          echo "업로드 완료 — App Store Connect 처리(10~30분) 뒤 TestFlight 에 보인다."
+
+      - name: API 키 정리
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8 "$RUNNER_TEMP/ExportOptions.plist"

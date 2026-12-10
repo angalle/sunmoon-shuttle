@@ -68,3 +68,40 @@ Capacitor iOS 는 앱 밖 주소를 `UIApplication.open` 으로 넘긴다(`WebVi
 **심사 위험(미리 알 것)**: 웹을 감싸기만 한 앱은 가이드라인 4.2(최소 기능)로 거절되는 일이 잦고,
 학교 이름이 들어간 비공식 앱이라 5.2(지식재산) 확인을 요구받을 수 있다. 오프라인 시간표·다음 출발 강조·
 네이버 지도 연결 같은 "앱으로서의 기능"을 심사 메모에 적는다.
+
+## 앱 라이브 업데이트 (OTA · 화면만 바뀔 때) — 2026-11-23
+
+main 에 push 하면 웹 배포와 함께 `ota/latest.json` + `ota/<버전>.zip` 이 올라가고(deploy.yml · `scripts/make_ota_bundle.mjs`),
+설치된 앱(iOS·Android)이 켜질 때·화면에 돌아올 때 새 묶음을 받아 **다음 실행부터** 쓴다(`src/adapters/in/web/app/liveUpdate.ts`).
+플러그인: `@capgo/capacitor-updater`(수동 모드 · 자체 호스팅 · 외부 통계 전송 끔 `statsUrl: ""`).
+
+- 새 화면이 10초 안에 `notifyAppReady()` 를 못 부르면(깨진 묶음) 플러그인이 이전 화면으로 되돌린다.
+- 스토어에서 새 네이티브 버전을 받으면 받아 둔 묶음은 버린다(`resetWhenUpdate`).
+- **네이티브를 바꿀 때**(플러그인 추가·제거, 권한, 아이콘 등)는 `liveUpdate.ts` 의 `OTA_COMPAT` 을 1 올리고 스토어에 새로 올린다.
+  옛 앱은 세대가 다른 묶음을 받지 않는다.
+- 2026-11-23 iPhone 17 Pro 시뮬레이터 실측: 로컬 서버의 묶음을 받음 → 홈으로 나갔다 오면 새 화면 → 앱 종료 후 다시 켜도 유지.
+  (검증용 빌드만 `VITE_OTA_MANIFEST_URL` 로 매니페스트 주소를 바꿨다. 배포 빌드는 기본 주소.)
+
+## TestFlight 자동 배포 (GitHub Actions · `.github/workflows/ios-release.yml`)
+
+`v*` 태그를 push 하면 play-release 와 함께 돈다: Release 아카이브 → 자동 서명 → App Store Connect 업로드(TestFlight).
+버전: `v1.0.4` → `MARKETING_VERSION 1.0.4` · 빌드 `10004`. 시크릿이 없으면 시뮬레이터 빌드만 하고 업로드는 건너뛴다.
+
+### 처음 한 번 (사람이 하는 단계 — 키는 직접)
+
+1. **App Store Connect 에 앱 만들기** — 위 "App Store 출시" 2번(번들 ID `com.angalle.sunmoonshuttle`).
+   번들 ID 가 목록에 없으면 [Identifiers](https://developer.apple.com/account/resources/identifiers/list) 에서 먼저 등록.
+2. **API 키** — [App Store Connect → 사용자 및 액세스 → 통합 → App Store Connect API](https://appstoreconnect.apple.com/access/integrations/api)
+   → 팀 키 생성 → 이름 `github-actions` · 역할 **관리자(Admin)**(클라우드 배포 인증서를 만들려면 필요) → `.p8` 내려받기(한 번만 받을 수 있다).
+   같은 화면의 **Issuer ID** 와 키의 **Key ID** 를 적어 둔다.
+3. **팀 ID** — [Membership](https://developer.apple.com/account#MembershipDetailsCard) 의 Team ID(10자).
+4. **GitHub 시크릿 4개** (Mac 터미널 · 값을 화면에 띄우지 않는다):
+
+```bash
+gh secret set APPSTORE_API_KEY_ID        # 물으면 Key ID 입력
+gh secret set APPSTORE_API_ISSUER_ID     # 물으면 Issuer ID 입력
+gh secret set APPLE_TEAM_ID              # 물으면 Team ID 입력
+gh secret set APPSTORE_API_PRIVATE_KEY < ~/Downloads/AuthKey_<KeyID>.p8
+```
+
+등록 후 `.p8` 은 안전한 곳(비밀 관리 도구)으로 옮긴다. 확인: Actions → `ios-release` → Run workflow → 버전 입력.

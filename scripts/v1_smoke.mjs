@@ -672,7 +672,12 @@ async function main() {
     const noticeToday = raw.notices.find((notice) => notice.date === todayKey) ?? null;
     check(`④ 오늘(${todayKey}) 상단 바가 실제 KST 날짜`, String(s4.clockText).includes(`${String(nowKst.month)}월 ${String(nowKst.day)}일 (`), String(s4.clockText));
     if (noticeToday === null) {
-      check('④ 오늘은 안내문이 없어 안내줄도 없다', s4.notice === null, JSON.stringify(s4.notice));
+      const academicKinds = new Set(['exam', 'exam-upcoming', 'vacation', 'vacation-upcoming', 'stale-schedule', 'today-over']);
+      check(
+        '④ 오늘은 셔틀 안내문이 없어 안내줄 없음 또는 학사일정/종료 안내줄만 표시',
+        s4.notice === null || academicKinds.has(String(s4.notice.kind)),
+        JSON.stringify(s4.notice),
+      );
     } else {
       const expectKind = noticeToday.kind === 'no-service' ? 'no-service' : 'alternate';
       check(

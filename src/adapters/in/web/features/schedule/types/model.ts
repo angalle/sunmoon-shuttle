@@ -75,6 +75,17 @@ export interface TermView {
   readonly end: string | null;
   /** 이 기간에 적용되는 시간표 페이지(원본에 없으면 null) */
   readonly timetableSource: string | null;
+  /** 셔틀 방학 페이지 기간 탐색 결과(T43·T44 갱신 지연 경고용) */
+  readonly periodSearchResult: 'found' | 'not-found' | 'not-provided' | null;
+  readonly needsReview: boolean;
+}
+
+/** `academicEvents[]` — 학사일정(T42 · T44, 없으면 빈 배열 = 하위호환). */
+export interface AcademicEventView {
+  readonly label: string;
+  readonly kind: string;
+  readonly start: string;
+  readonly end: string | null;
   readonly needsReview: boolean;
 }
 
@@ -130,6 +141,8 @@ export interface TimetableModel {
   readonly dateRules: readonly DateRuleView[];
   /** 학기/방학 구간(v2, 없으면 빈 배열) */
   readonly terms: readonly TermView[];
+  /** 학사일정(T42 · T44, 없으면 빈 배열) */
+  readonly academicEvents: readonly AcademicEventView[];
   /** 원본 안내문(정규화 전 — `date` 없는 문구 포함, F7) */
   readonly notices: readonly Notice[];
   readonly busRefs: readonly { readonly line: string; readonly stop: string; readonly to: string }[];

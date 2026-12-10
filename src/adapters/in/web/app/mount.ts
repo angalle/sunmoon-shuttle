@@ -22,6 +22,7 @@ import { createSchedulePage } from '../features/schedule/pages/SchedulePage';
 import { ScheduleStore } from '../features/schedule/store/scheduleStore';
 import { safeLocalStorage } from '../shared/lib/storage';
 import { registerServiceWorker } from './serviceWorker';
+import { startLiveUpdates } from './liveUpdate';
 
 /** 갱신 주기(ms) — 카드 지시: 60초 */
 export const REFRESH_INTERVAL_MS = 60_000;
@@ -186,6 +187,8 @@ export function mountScheduleApp(root: HTMLElement, options: MountOptions = {}):
   // SW 등록 — 등록 경로는 여기 1곳뿐(T6 ④). 실패해도 앱은 계속 동작한다.
   // Android 앱에서는 SW 를 쓰지 않는다 — 화면은 이미 앱 안에 있고 데이터는 원격·캐시 계층이 맡는다.
   registerServiceWorker({ enabled: options.registerSw ?? (native ? false : undefined) });
+  // 앱(Capacitor)만 — 새 화면 묶음(OTA)을 확인해 받아 두고, 다음 실행부터 쓴다(app/liveUpdate.ts). 웹에서는 아무것도 안 한다.
+  startLiveUpdates();
 
   reload();
 }

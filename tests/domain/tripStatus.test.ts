@@ -15,6 +15,8 @@ import { kstDayFromInstant } from '../../src/domain/rules/kst';
 import {
   tripStatus,
   TRIP_REASON_CODES,
+  unconfirmedHolidayFor,
+  type TripAcademicEvent,
   type TripDateRule,
   type TripTerm,
 } from '../../src/domain/rules/tripStatus';
@@ -209,6 +211,10 @@ describe('tripStatus — 방학 기간(vacation-timetable)', () => {
     expect(tripStatus(plainTrip(1, '09:00'), FRI, { terms: [vacation] }).reason).toBe('normal');
     const unknownPeriod: TripTerm = { kind: 'vacation', start: null, end: null, needsReview: false };
     expect(tripStatus(plainTrip(1, '09:00'), FRI, { terms: [unknownPeriod] }).reason).toBe('normal');
+    const openEnded: TripTerm = { kind: 'vacation', start: '2026-12-15', end: null, needsReview: false };
+    expect(tripStatus(plainTrip(1, '09:00'), day('2026-12-16T09:00:00+09:00'), { terms: [openEnded] }).reason).toBe(
+      'vacation-timetable',
+    );
   });
 
   it('제외 요일 조건이 방학 안내보다 우선한다(운행 없음이 더 강한 근거)', () => {
@@ -274,14 +280,39 @@ describe('tripStatus — v1·v2 데이터(note 문자열)도 같은 판정을 �
   });
 });
 
+describe('tripStatus — 학사일정 공휴일 확인 필요(holiday-unconfirmed · T44)', () => {
+  const xmas: TripAcademicEvent = { label: '성탄절', kind: 'holiday', start: '2026-12-25', end: null, needsReview: false };
+  const hangul: TripAcademicEvent = { label: '한글날', kind: 'holiday', start: '2026-10-09', end: null, needsReview: false };
+
+  it('셔틀 안내문 규칙이 없는 공휴일은 runs=true 를 유지하고 사유만 holiday-unconfirmed 다', () => {
+    const status = tripStatus(plainTrip(1, '09:00'), day('2026-12-25T09:00:00+09:00'), {
+      academicEvents: [xmas],
+    });
+    expect(status.runs).toBe(true);
+    expect(status.reason).toBe('holiday-unconfirmed');
+    expect(unconfirmedHolidayFor('2026-12-25', [], [xmas])?.label).toBe('성탄절');
+  });
+
+  it('셔틀 안내문(no-service/alternate-schedule)이 있는 날은 안내문이 우선한다(holiday-unconfirmed 아님)', () => {
+    const status = tripStatus(plainTrip(1, '09:00'), day('2026-10-09T09:00:00+09:00'), {
+      dateRules: [HANGUL_RULE],
+      academicEvents: [hangul],
+    });
+    expect(status.runs).toBe(false);
+    expect(status.reason).toBe('holiday-no-service');
+    expect(unconfirmedHolidayFor('2026-10-09', [HANGUL_RULE], [hangul])).toBeNull();
+  });
+});
+
 /* ───────────────────────── 계약(enum·기본값) ───────────────────────── */
 
 describe('tripStatus — 사유 코드 계약', () => {
-  it('사유 코드 7종은 docs/06 §2 확정 enum 이다', () => {
+  it('사유 코드 8종은 확정 enum 이다', () => {
     expect(TRIP_REASON_CODES).toEqual([
       'normal',
       'holiday-no-service',
       'holiday-alternate',
+      'holiday-unconfirmed',
       'weekday-excluded',
       'day-scope',
       'vacation-timetable',

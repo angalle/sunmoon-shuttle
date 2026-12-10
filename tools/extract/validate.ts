@@ -34,6 +34,7 @@ import type {
   EnrichedTimetableBody,
   SnapshotSource,
   StopWindow,
+  Term,
   TermSource,
   TripNote,
   ValidationIssue,
@@ -193,7 +194,7 @@ export function validateEnriched(timetable: EnrichedTimetableBody, context: Vali
     if (term.start === null && term.needsReview !== true) {
       warn(`${where}.needsReview`, '기간 미기재 항목인데 needsReview=false 입니다');
     }
-    checkPeriodSearch(term.periodSearch ?? null, term.start, term.end, `${where}.periodSearch`, context, fatal);
+    checkPeriodSearch(term, `${where}.periodSearch`, timetable, context, fatal);
     const key = `${term.kind}|${term.label}|${term.start ?? ''}`;
     // T23 재분류: 중복 term 도 **치명이 아니다**(병합 단계가 규칙 우선으로 흡수한다) — 경고만 낸다.
     if (seenTerms.has(key)) {
@@ -456,15 +457,36 @@ function checkTripConditions(
   });
 }
 
-/** terms[].periodSearch(v3) — 결과와 기간 필드가 **일치**해야 하고 근거 문장이 원문이어야 한다. */
+/** terms[].periodSearch(v3) + calendarSource(T43) — 결과와 기간 필드가 **일치**해야 하고 근거 문장이 원문이어야 한다. */
 function checkPeriodSearch(
-  periodSearch: { readonly file: string; readonly result: string; readonly evidenceQuote: string | null } | null,
-  start: string | null,
-  end: string | null,
+  term: Term,
   where: string,
+  timetable: EnrichedTimetableBody,
   context: ValidateContext,
   fatal: (where: string, message: string) => void,
 ): void {
+  const periodSearch = term.periodSearch ?? null;
+  const calendarSource = term.calendarSource ?? null;
+  const { start, end } = term;
+
+  if (calendarSource !== null) {
+    if (start === null) {
+      fatal(where, 'calendarSource 가 있는데 start 가 비었습니다');
+    } else {
+      const events = timetable.academicEvents ?? [];
+      const matched = events.some(
+        (event) =>
+          event.kind === 'vacation-start' &&
+          event.start === start &&
+          event.sourcePage === calendarSource.file &&
+          event.sourceQuote === calendarSource.startQuote,
+      );
+      if (!matched) {
+        fatal(where, `calendarSource 근거가 academicEvents 에 없습니다(${calendarSource.startQuote})`);
+      }
+    }
+  }
+
   if (periodSearch === null) return;
   const { result, evidenceQuote, file } = periodSearch;
   if (result !== 'found' && result !== 'not-found' && result !== 'not-provided') {
@@ -473,7 +495,7 @@ function checkPeriodSearch(
   }
   if (result === 'found') {
     if (start === null || end === null) fatal(where, 'periodSearch=found 인데 기간이 비었습니다');
-  } else if (start !== null || end !== null) {
+  } else if (calendarSource === null && (start !== null || end !== null)) {
     fatal(where, `periodSearch=${result} 인데 기간이 채워졌습니다(추측 금지)`);
   }
   if (result === 'not-provided') {

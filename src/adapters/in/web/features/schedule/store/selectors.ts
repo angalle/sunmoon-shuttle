@@ -17,7 +17,12 @@ import {
   type NextDepartureResult,
 } from '../../../../../../domain/rules/nextDeparture';
 import { resolveDayService, resolveTripService } from '../../../../../../domain/rules/serviceDay';
-import { tripStatus, type TripStatus, type TripStatusContext } from '../../../../../../domain/rules/tripStatus';
+import {
+  tripStatus,
+  unconfirmedHolidayFor,
+  type TripStatus,
+  type TripStatusContext,
+} from '../../../../../../domain/rules/tripStatus';
 import { tripDepartureTime, type Trip } from '../../../../../../domain/entities/Trip';
 import {
   ageHours,
@@ -27,6 +32,8 @@ import {
   formatKstInstant,
   formatMonthDayWeekday,
   formatRemaining,
+  formatShortMd,
+  formatShortMdWeekday,
 } from '../../../shared/lib/format';
 import type { Notice, TripRow } from '../types/contract';
 import type { DateRuleView, DayTableView, RouteView, TimetableModel } from '../types/model';
@@ -454,12 +461,16 @@ export function vacationNotice(state: ScheduleState): VacationView | null {
   for (const term of model.terms) {
     if (term.kind !== 'vacation') continue;
     if (term.needsReview) continue;
-    if (term.start === null || term.end === null) continue;
-    if (!ISO_DATE.test(term.start) || !ISO_DATE.test(term.end)) continue;
-    if (term.start <= todayIso && todayIso <= term.end) {
+    if (term.start === null || !ISO_DATE.test(term.start)) continue;
+    if (term.end !== null && !ISO_DATE.test(term.end)) continue;
+    if (term.start <= todayIso && (term.end === null || todayIso <= term.end)) {
+      const range =
+        term.end === null
+          ? `${formatShortMd(term.start)}${UI_TEXT.vacationFromSuffix}`
+          : `${formatShortMd(term.start)}~${formatShortMd(term.end)}`;
       return {
         label: term.label,
-        text: `${term.label} — ${UI_TEXT.vacationTitle}`,
+        text: `${UI_TEXT.vacationTitle} (${range})`,
         sourceUrl: term.timetableSource,
         sourceLabel: UI_TEXT.vacationSourceLinkLabel,
       };
@@ -942,7 +953,11 @@ function dayScopeBadges(status: TripStatus): readonly string[] {
 function tripStatusForDeparture(trip: Trip | null, departure: NextDeparture, model: TimetableModel): TripStatus | null {
   if (trip === null) return null;
   const day = kstDayFromInstant(new Date(departure.departureAt));
-  const context: TripStatusContext = { dateRules: model.dateRules, terms: model.terms };
+  const context: TripStatusContext = {
+    dateRules: model.dateRules,
+    terms: model.terms,
+    academicEvents: model.academicEvents,
+  };
   return tripStatus(trip, day, context);
 }
 
@@ -1146,7 +1161,11 @@ export function fullDayView(
     if (table === null) continue;
     const domainRoute = model.schedule.routes.find((candidate) => candidate.id === route.id);
     for (const trip of domainRoute?.byDay[dayType] ?? []) {
-      const status = tripStatus(trip, day, { dateRules: model.dateRules, terms: model.terms });
+      const status = tripStatus(trip, day, {
+        dateRules: model.dateRules,
+        terms: model.terms,
+        academicEvents: model.academicEvents,
+      });
       const service = resolveTripService(trip, day);
       // 학교·역 시각이 없는 편(중간 정류장 출발)은 도메인 판정이 `no-departure-time` 으로 건너뛴다 —
       // 그런 편은 같은 날짜 규칙 판정(`tripStatus` — 요일 제외·운행 없는 날)으로만 운행 여부를 본다.
@@ -1344,6 +1363,8 @@ export interface TimetableView {
   readonly stopName: string | null;
   /** 오늘이 운행 없는 날(공휴일 등)이라 비었는가 — 빈 목록 문구를 고르는 데 쓴다 */
   readonly noService: boolean;
+  /** 셔틀 안내문에 없는 공휴일/기념일일 때 카드 위 1줄 경고(`성탄절 · 운행 여부 확인 필요`), 아니면 null */
+  readonly holidayNotice: string | null;
 }
 
 /**
@@ -1391,10 +1412,11 @@ export function timetableView(state: ScheduleState, filter: DirectionFilter = 'a
     filter !== 'all' && rows.length === 0 && total > 0
       ? directionSwitchView(filter === 'in' ? 'out' : 'in', stopName)
       : null;
+  const referenceDate = noService ? formatIsoDate(today) : full.referenceDate;
   return {
     dayType: full.dayType,
     dayLabel: full.dayLabel,
-    referenceDate: noService ? formatIsoDate(today) : full.referenceDate,
+    referenceDate,
     isToday,
     total,
     counts: noService ? { all: 0, out: 0, in: 0 } : full.counts,
@@ -1404,6 +1426,7 @@ export function timetableView(state: ScheduleState, filter: DirectionFilter = 'a
     nextKey,
     stopName,
     noService,
+    holidayNotice: noService ? null : unconfirmedHolidayNotice(state, referenceDate),
   };
 }
 
@@ -1453,13 +1476,22 @@ function compressWeekdayScope(days: string): string {
   return `${first}~${last}`;
 }
 
-/* ───────────────────── 상단 바 아래 최소 1줄 (T27 · docs/07 §9-4) ─────────────────────
+/* ───────────────────── 상단 바 아래 안내줄 (T27 · T44 · docs/10 §7) ─────────────────────
  * §9-1 로 본문에서 걷어낸 안내 중 **스크롤 대상이 없거나 사용자가 반드시 알아야 하는** 것만
- * 상단 바 아래 **얇은 한 줄**로 남긴다(동시에 최대 1줄). 우선순위: 운행없음 > 대체 > 방학.
- * (T13 계약인 "오늘 운행 종료" 안내도 같은 슬롯을 쓴다 — 다음 출발 행이 없는 상태를 알린다.)
+ * 상단 바 아래 **얇은 줄**로 남긴다(기본 1줄, 시험·방학 예고나 갱신 지연 겹침 시 최대 2줄).
+ *  - 운행없음(`no-service`): 단독 1줄(학사일정 문구와 겹치지 않는다 — AC-AC4)
+ *  - 그 외: 시간표 갱신 지연(warn) · 시험(예고/기간) · 방학(기간/예고) 순서로 최대 2줄(AC-AC5)
  */
 
-export type DayNoticeKind = 'no-service' | 'alternate' | 'vacation' | 'today-over';
+export type DayNoticeKind =
+  | 'no-service'
+  | 'alternate'
+  | 'vacation'
+  | 'vacation-upcoming'
+  | 'exam'
+  | 'exam-upcoming'
+  | 'stale-schedule'
+  | 'today-over';
 
 export interface DayNoticeLine {
   readonly kind: DayNoticeKind;
@@ -1467,26 +1499,133 @@ export interface DayNoticeLine {
   readonly text: string;
 }
 
-export function dayNoticeLine(state: ScheduleState): DayNoticeLine | null {
+const MS_PER_CALENDAR_DAY = 86_400_000;
+
+function diffDaysIso(fromIso: string, toIso: string): number {
+  const [fy, fm, fd] = fromIso.split('-').map(Number) as [number, number, number];
+  const [ty, tm, td] = toIso.split('-').map(Number) as [number, number, number];
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / MS_PER_CALENDAR_DAY);
+}
+
+/** 셔틀 안내문에 없는 공휴일/학교 기념일이면 `성탄절 · 운행 여부 확인 필요` 한 줄을 돌려준다(T44). */
+export function unconfirmedHolidayNotice(state: ScheduleState, referenceDate: string): string | null {
+  const model = state.model;
+  if (model === null || !ISO_DATE.test(referenceDate)) return null;
+  const event = unconfirmedHolidayFor(referenceDate, model.dateRules, model.academicEvents);
+  if (event === null) return null;
+  return `${event.label} · ${UI_TEXT.holidayUnconfirmedSuffix}`;
+}
+
+/**
+ * 시간표 갱신 지연 판정(`docs/10 §6-7` · AC-AC6):
+ * 오늘 >= 방학 시작일 AND 발행본 학기 끝 < 오늘 AND 셔틀 방학 페이지에 기간 미반영(`periodSearchResult !== 'found'`).
+ */
+export function staleScheduleNotice(state: ScheduleState): string | null {
+  const model = state.model;
+  if (model === null) return null;
+  const todayIso = formatIsoDate(kstDayFromInstant(new Date(state.nowMs)));
+  const semesterEnd = model.terms.find((term) => term.kind === 'semester')?.end ?? null;
+  if (semesterEnd === null || !ISO_DATE.test(semesterEnd) || !(semesterEnd < todayIso)) return null;
+  const vacation = model.terms.find((term) => term.kind === 'vacation');
+  if (vacation?.periodSearchResult === 'found') return null;
+
+  const vacStartFromCalendar = model.academicEvents
+    .filter((event) => !event.needsReview && event.kind === 'vacation-start' && ISO_DATE.test(event.start))
+    .map((event) => event.start)
+    .sort()
+    .find((start) => start >= semesterEnd);
+  const vacStart = vacStartFromCalendar ?? vacation?.start ?? null;
+  if (vacStart === null || !ISO_DATE.test(vacStart) || !(vacStart <= todayIso)) return null;
+  return UI_TEXT.staleScheduleWarn;
+}
+
+function examNotice(state: ScheduleState, todayIso: string): DayNoticeLine | null {
+  const model = state.model;
+  if (model === null) return null;
+  const exams = model.academicEvents.filter(
+    (event) => !event.needsReview && event.kind === 'exam' && ISO_DATE.test(event.start),
+  );
+  for (const event of exams) {
+    const end = event.end ?? event.start;
+    if (event.start <= todayIso && todayIso <= end) {
+      const range =
+        event.end === null ? formatShortMd(event.start) : `${formatShortMd(event.start)}~${formatShortMd(event.end)}`;
+      return { kind: 'exam', text: `${event.label} ${UI_TEXT.examPeriodSuffix} (${range})` };
+    }
+  }
+  for (const event of exams) {
+    const diff = diffDaysIso(todayIso, event.start);
+    if (diff >= 1 && diff <= 3) {
+      return {
+        kind: 'exam-upcoming',
+        text: `${formatShortMdWeekday(event.start)}${UI_TEXT.academicFromSuffix} ${event.label}`,
+      };
+    }
+  }
+  return null;
+}
+
+function vacationUpcomingNotice(state: ScheduleState, todayIso: string): DayNoticeLine | null {
+  const model = state.model;
+  if (model === null) return null;
+  const upcoming = model.academicEvents
+    .filter((event) => !event.needsReview && event.kind === 'vacation-start' && ISO_DATE.test(event.start))
+    .sort((a, b) => (a.start === b.start ? 0 : a.start < b.start ? -1 : 1));
+  for (const event of upcoming) {
+    const diff = diffDaysIso(todayIso, event.start);
+    if (diff >= 1 && diff <= 7) {
+      const shortLabel = event.label.replace(/\/계절학기.*$/, '').replace(/\s*시작$/, '').trim() || event.label;
+      return {
+        kind: 'vacation-upcoming',
+        text: `${formatShortMdWeekday(event.start)}${UI_TEXT.academicFromSuffix} ${shortLabel} · ${UI_TEXT.vacationUpcomingSuffix}`,
+      };
+    }
+  }
+  return null;
+}
+
+export function dayNoticeLines(state: ScheduleState): readonly DayNoticeLine[] {
   const notice = serviceNoticeView(state);
   if (notice !== null && notice.kind === 'no-service') {
-    // 다음 운행 시각을 함께 알린다(§9-4 ①) — 값은 도메인 `nextDepartures` 결과에서만 온다.
+    // 다음 운행 시각을 함께 알린다(§9-4 ①) — 운행 없음 날에는 학사일정 문구를 겹쳐 띄우지 않는다(AC-AC4).
     const board = todayBoardView(state);
     const next = board.next.at(0);
     const nextPart =
       next === undefined
         ? ''
         : ` · ${UI_TEXT.boardNextServicePrefix}: ${next.dayLabel} ${next.departure}`;
-    return { kind: 'no-service', text: `${notice.title} · ${notice.detail}${nextPart}` };
+    return [{ kind: 'no-service', text: `${notice.title} · ${notice.detail}${nextPart}` }];
   }
-  if (notice !== null) return { kind: 'alternate', text: `${notice.title} · ${notice.detail}` };
+
+  const lines: DayNoticeLine[] = [];
+  if (notice !== null) lines.push({ kind: 'alternate', text: `${notice.title} · ${notice.detail}` });
+
+  const todayIso = formatIsoDate(kstDayFromInstant(new Date(state.nowMs)));
+  const stale = staleScheduleNotice(state);
+  if (stale !== null) lines.push({ kind: 'stale-schedule', text: stale });
+
+  const exam = examNotice(state, todayIso);
+  if (exam !== null) lines.push(exam);
+
   const vacation = vacationNotice(state);
-  if (vacation !== null) return { kind: 'vacation', text: vacation.text };
+  if (vacation !== null) {
+    lines.push({ kind: 'vacation', text: vacation.text });
+  } else {
+    const upcomingVac = vacationUpcomingNotice(state, todayIso);
+    if (upcomingVac !== null) lines.push(upcomingVac);
+  }
+
+  if (lines.length > 0) return lines.slice(0, 2);
+
   const board = todayBoardView(state);
   if (board.listHeadlineKind === 'today-over' && board.listHeadline !== null) {
-    return { kind: 'today-over', text: board.listHeadline };
+    return [{ kind: 'today-over', text: board.listHeadline }];
   }
-  return null;
+  return [];
+}
+
+export function dayNoticeLine(state: ScheduleState): DayNoticeLine | null {
+  return dayNoticeLines(state)[0] ?? null;
 }
 
 /* ───────────── `현재 시간으로` 안내 — 오늘이 아니면 **묻지 않고** 이동 (T37 · docs/07 §15-2) ─────────────

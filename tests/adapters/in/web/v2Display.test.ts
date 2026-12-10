@@ -271,7 +271,7 @@ describe('T17 ⑤ 방학/학기 구분 — terms[] 로 오늘만 본다', () => 
 
   it('오늘이 방학 기간이면 1줄 + 데이터의 시간표 소스를 준다', () => {
     const view = vacationNotice(state('2026-12-25T09:00:00+09:00'));
-    expect(view?.text).toBe('겨울방학 — 방학 기간입니다');
+    expect(view?.text).toBe('방학 기간입니다 (12.21~2.28)');
     expect(view?.label).toBe('겨울방학');
     expect(view?.sourceUrl).toBe('https://example.test/vacation');
   });
@@ -399,11 +399,13 @@ describe('T17 실제 계약 데이터(data/timetable.json v3) 실측', () => {
     expect(lines).toEqual(['학생회관 승강장 (학기 중): 13:30~15:30 · 19:30~막차까지']);
   });
 
-  it('방학 term 은 기간이 미상이고 needsReview 라 배너가 뜨지 않는다(오늘 · 실제 데이터)', () => {
+  it('T43 실제 데이터: 방학 term 은 학사일정으로 2026-12-15 가 채워지고 학기 중(10월)에는 배너가 뜨지 않는다', () => {
     const term = real.terms.find((entry) => entry.kind === 'vacation');
-    expect(term?.needsReview).toBe(true);
-    expect(term?.start).toBeNull();
+    expect(term?.needsReview).toBe(false);
+    expect(term?.start).toBe('2026-12-15');
+    expect(term?.end).toBeNull();
     expect(vacationNotice(state(TUESDAY, { model: real }))).toBeNull();
+    expect(vacationNotice(state('2026-12-16T09:00:00+09:00', { model: real }))?.text).toBe('방학 기간입니다 (12.15부터)');
   });
 
   it('아산KTX 하교 편에는 `약 20분 소요` 보조 문구가 붙는다(실제 데이터)', () => {

@@ -11,13 +11,17 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  applyCalendarToTerms,
   calendarDriftReasons,
   classifyCalendarLabel,
   countByKind,
   crossCheckCalendar,
+  deriveVacationTerm,
+  detectVacationStaleSchedule,
   parseAcademicCalendar,
 } from '../../tools/extract/calendar.js';
 import type { AcademicEventKind } from '../../tools/extract/calendar.js';
+import type { Term } from '../../tools/extract/types.js';
 import { buildCalendarPrompt, createCalendarClassifier, parseCalendarKinds } from '../../tools/extract/aiCalendar.js';
 import type { ChatTransport } from '../../tools/extract/aiTransport.js';
 import { newChatUsage } from '../../tools/extract/aiTransport.js';
@@ -241,5 +245,97 @@ describe('통합 — npm run extract 경로(목업 OpenAI 호환 API)', () => {
     expect(out.academicEvents).toHaveLength(72);
     expect(out.academicEvents.every((event) => !event.needsReview)).toBe(true);
     expect(out.source.extraction.calendar).toMatchObject({ events: 72, ai: { status: 'ok', agreed: 72, calls: 1 } });
+  });
+});
+
+describe('T43 — 방학 기간 산정 · 교차검증 · 갱신 지연 판정', () => {
+  const events = parseAcademicCalendar(TEXT, FILE).events;
+
+  function makeVacationTerm(overrides: Partial<Term> = {}): Term {
+    return {
+      kind: 'vacation',
+      label: '방학',
+      start: null,
+      end: null,
+      timetableSource: 'https://example.test/vacation',
+      periodSearch: {
+        file: 'data/raw/terms/2026-2학기-방학.html',
+        result: 'not-found',
+        evidenceQuote: '현재는 2026-2학기 시간표로 운행되고 있습니다.',
+      },
+      note: null,
+      sourceQuote: '방학 시간표',
+      sourcePage: 'x.html',
+      extractedBy: 'rule',
+      confidence: 0.5,
+      needsReview: true,
+      ...overrides,
+    };
+  }
+
+  function makeSemesterTerm(end = '2026-12-14'): Term {
+    return {
+      kind: 'semester',
+      label: '2026-2학기',
+      start: '2026-09-01',
+      end,
+      timetableSource: 'https://example.test/semester',
+      note: null,
+      sourceQuote: '2026-2학기',
+      sourcePage: 'x.html',
+      extractedBy: 'rule',
+      confidence: 1,
+      needsReview: false,
+    };
+  }
+
+  it('2026-2학기 끝(12.14) 기준 동계방학 시작(12.15)을 찾고, 다음 학사력이 없으면 end 는 null 이다', () => {
+    const derived = deriveVacationTerm(events, '2026-12-14');
+    expect(derived).toMatchObject({
+      start: '2026-12-15',
+      end: null,
+      mismatchWarning: null,
+      calendarSource: { file: FILE, startQuote: '◉ 15(화) 동계방학/계절학기 시작', endQuote: null },
+    });
+  });
+
+  it('다음 해 개강일이 있으면 방학 끝(개강 전날)도 채운다', () => {
+    const nextYear = parseAcademicCalendar('2027학년도 학사력\n3월 / MARCH\n◉ 2(화) 개강일, 학기개시일\n', '2027.txt').events;
+    const derived = deriveVacationTerm([...events, ...nextYear], '2026-12-14');
+    expect(derived).toMatchObject({ start: '2026-12-15', end: '2027-03-01', mismatchWarning: null });
+  });
+
+  it('학기 끝과 방학 시작 전날이 다르면 교차검증 경고 + needsReview=true(발행은 계속)', () => {
+    const applied = applyCalendarToTerms([makeSemesterTerm('2026-12-11'), makeVacationTerm()], events);
+    expect(applied.warnings[0]).toContain('학기 끝(2026-12-11)');
+    const vac = applied.terms.find((term) => term.kind === 'vacation');
+    expect(vac?.start).toBe('2026-12-15');
+    expect(vac?.needsReview).toBe(true);
+  });
+
+  it('셔틀 방학 페이지에서 기간을 못 찾았을 때만 학사력으로 start 를 채우고 periodSearch 는 보존한다', () => {
+    const applied = applyCalendarToTerms([makeSemesterTerm('2026-12-14'), makeVacationTerm()], events);
+    expect(applied.warnings).toEqual([]);
+    const vac = applied.terms.find((term) => term.kind === 'vacation');
+    expect(vac?.start).toBe('2026-12-15');
+    expect(vac?.end).toBeNull();
+    expect(vac?.needsReview).toBe(false);
+    expect(vac?.periodSearch?.result).toBe('not-found');
+  });
+
+  it('시간표 갱신 지연: 방학 시작 후 학기 끝이 지났는데 방학 페이지가 미반영이면 경고를 반환한다', () => {
+    const terms = applyCalendarToTerms([makeSemesterTerm('2026-12-14'), makeVacationTerm()], events).terms;
+    expect(detectVacationStaleSchedule({ todayIso: '2026-12-14', terms, academicEvents: events })).toBeNull();
+    expect(detectVacationStaleSchedule({ todayIso: '2026-12-16', terms, academicEvents: events })).toContain('2026-12-15');
+
+    const updatedTerms = [
+      makeSemesterTerm('2026-12-14'),
+      makeVacationTerm({
+        start: '2026-12-15',
+        end: '2027-02-28',
+        periodSearch: { file: 'x.html', result: 'found', evidenceQuote: '2026.12.15~2027.2.28' },
+      }),
+    ];
+    expect(detectVacationStaleSchedule({ todayIso: '2026-12-16', terms: updatedTerms, academicEvents: events })).toBeNull();
   });
 });

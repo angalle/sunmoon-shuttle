@@ -71,6 +71,14 @@ export const UI_TEXT = {
   tokenVehicleSuffix: '대',
   /** 상단 바 정보 시트(ⓘ) 버튼의 접근성 이름 */
   infoOpenLabel: '이용 안내 열기',
+  /** 상단 바 설정(⚙) 버튼의 접근성 이름 · 설정 시트(2026-11-23 화면 테마 선택) */
+  settingsOpenLabel: '설정 열기',
+  settingsTitle: '설정',
+  themeLegend: '화면 테마',
+  themeAuto: '자동',
+  themeLight: '라이트',
+  themeDark: '다크',
+  themeAutoHint: '자동은 기기의 라이트·다크 설정을 따릅니다.',
   /**
    * T28 §10-1 — 우하단 이동 버튼의 접근성 이름(화면에는 아이콘만 보인다).
    *  - `맨 위로`       : 목록 맨 위로 이동
@@ -260,6 +268,13 @@ export const UI_TEXT = {
   vacationTitle: '방학 기간입니다',
   vacationSourcePrefix: '방학 시간표',
   vacationSourceLinkLabel: '방학 시간표 안내 페이지',
+  /** T44 학사일정 연동 안내줄 (`docs/10 §7`) — 틀 문구만 두고 날짜·이름은 데이터에서 */
+  vacationUpcomingSuffix: '방학 시간표로 바뀝니다',
+  vacationFromSuffix: '부터',
+  examPeriodSuffix: '기간',
+  academicFromSuffix: '부터',
+  holidayUnconfirmedSuffix: '운행 여부 확인 필요',
+  staleScheduleWarn: '방학 시간표가 아직 반영되지 않았을 수 있어요 · 학교 공지를 확인하세요',
 
   /** 접힘 1개(안내 패널)에 정리하는 정차 시간창(stopWindows) */
   stopWindowTitle: '정차 시간 안내',

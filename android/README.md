@@ -167,6 +167,11 @@ B안(데이터는 Pages 에서 · docs/07 §17)이 들어간 첫 버전을 한 �
 5. ~~수동 반복~~ → **첫 업로드 완료(2026-11-14 · versionCode 2 · 비공개 테스트 검토 통과).** 이후 업로드는 아래 "Play 자동 배포"로 한다.
    스토어 문구·그래픽은 `store/play/LISTING.md`.
 
+## 화면만 바뀔 때 — 앱 라이브 업데이트(OTA)
+
+main push 만으로 설치된 앱의 화면이 바뀐다(다음 실행부터). 스토어 업로드는 네이티브를 바꿀 때만 한다.
+자세한 규칙(`OTA_COMPAT` 등)은 `ios/README.md` "앱 라이브 업데이트" — Android·iOS 공통이다.
+
 ## Play 자동 배포 (GitHub Actions · `.github/workflows/play-release.yml`)
 
 태그를 push 하면 CI 가 AAB 를 빌드·서명해 Play **비공개 테스트(alpha)** 트랙에 올린다.

@@ -29,6 +29,7 @@ import type {
   TripRow,
 } from '../types/contract';
 import type {
+  AcademicEventView,
   DateRuleView,
   DayTableView,
   RouteView,
@@ -100,6 +101,7 @@ export function parseTimetable(raw: unknown): TimetableModel {
   // v2 — 없으면 빈 배열(v1 파일도 그대로 동작 = 무중단 하위호환).
   const dateRules = parseDateRules(root['dateRules']);
   const terms = parseTerms(root['terms']);
+  const academicEvents = parseAcademicEvents(root['academicEvents']);
 
   const schedule: Schedule = {
     schemaVersion,
@@ -123,6 +125,7 @@ export function parseTimetable(raw: unknown): TimetableModel {
     routes: routeViews,
     dateRules,
     terms,
+    academicEvents,
     notices,
     busRefs,
     contacts,
@@ -501,14 +504,33 @@ function parseTerms(raw: unknown): TermView[] {
   for (const record of optionalEntries(raw)) {
     const label = nullableString(record['label']);
     if (label === null) continue;
+    const periodSearch = recordOrNull(record['periodSearch']);
+    const rawResult = periodSearch?.['result'];
+    const periodSearchResult =
+      rawResult === 'found' || rawResult === 'not-found' || rawResult === 'not-provided' ? rawResult : null;
     out.push({
       kind: record['kind'] === 'vacation' ? 'vacation' : 'semester',
       label,
       start: nullableString(record['start']),
       end: nullableString(record['end']),
       timetableSource: nullableString(record['timetableSource']),
+      periodSearchResult,
       needsReview: needsReviewOf(record),
     });
+  }
+  return out;
+}
+
+function parseAcademicEvents(raw: unknown): AcademicEventView[] {
+  const out: AcademicEventView[] = [];
+  for (const record of optionalEntries(raw)) {
+    const label = nullableString(record['label']);
+    const kind = nullableString(record['kind']);
+    const start = nullableString(record['start']);
+    if (label === null || kind === null || start === null || !ISO_DATE.test(start)) continue;
+    const endRaw = nullableString(record['end']);
+    const end = endRaw !== null && ISO_DATE.test(endRaw) ? endRaw : null;
+    out.push({ label, kind, start, end, needsReview: needsReviewOf(record) });
   }
   return out;
 }

@@ -26,6 +26,7 @@ export type TripReasonCode =
   | 'normal'
   | 'holiday-no-service'
   | 'holiday-alternate'
+  | 'holiday-unconfirmed'
   | 'weekday-excluded'
   | 'day-scope'
   | 'vacation-timetable'
@@ -35,6 +36,7 @@ export const TRIP_REASON_CODES: readonly TripReasonCode[] = [
   'normal',
   'holiday-no-service',
   'holiday-alternate',
+  'holiday-unconfirmed',
   'weekday-excluded',
   'day-scope',
   'vacation-timetable',
@@ -113,11 +115,22 @@ export interface TripTerm {
   readonly needsReview?: boolean;
 }
 
+/** 학사일정 1건 — T44(`docs/10 §5`) 공휴일 확인 필요 판정에 쓴다. */
+export interface TripAcademicEvent {
+  readonly label: string;
+  readonly kind: string;
+  readonly start: string;
+  readonly end: string | null;
+  readonly needsReview?: boolean;
+}
+
 export interface TripStatusContext {
   /** 날짜 규칙(운행 없음·대체 시간표). 없으면 날짜 규칙 판정을 건너뛴다. */
   readonly dateRules?: readonly TripDateRule[] | undefined;
   /** 학기/방학 구간(방학 기간이면 방학 시간표). 없으면 건너뛴다. */
   readonly terms?: readonly TripTerm[] | undefined;
+  /** 학사일정(공휴일·학교 기념일). 없으면 건너뛴다. */
+  readonly academicEvents?: readonly TripAcademicEvent[] | undefined;
 }
 
 /* ────────────────────────── 판정 결과 ────────────────────────── */
@@ -243,10 +256,35 @@ export function tripStatus(trip: Trip, day: KstDay, context: TripStatusContext =
 }
 
 /**
- * 편별 요일 조건이 운행 여부를 바꾸지 않았을 때의 사유 — 방학 기간이면 `vacation-timetable`,
- * 아니면 기본(`normal`). 값은 어느 쪽이든 운행이다(표에 실린 회차).
+ * 셔틀 안내문 규칙(`no-service`/`alternate-schedule`)이 없는 날이 학사일정의 공휴일·학교 기념일이면
+ * 해당 일정을 돌려준다(`docs/10 §5` — 운행 판정은 바꾸지 않고 `확인 필요` 사유만 알린다).
+ */
+export function unconfirmedHolidayFor(
+  date: string,
+  dateRules: readonly TripDateRule[] | undefined,
+  academicEvents: readonly TripAcademicEvent[] | undefined,
+): TripAcademicEvent | null {
+  const rule = findDateRule(dateRules, date);
+  if (rule !== null && (rule.kind === 'no-service' || rule.kind === 'alternate-schedule')) return null;
+  if (academicEvents === undefined) return null;
+  for (const event of academicEvents) {
+    if (event.needsReview === true) continue;
+    if (event.kind !== 'holiday' && event.kind !== 'observance') continue;
+    const end = event.end ?? event.start;
+    if (event.start <= date && date <= end) return event;
+  }
+  return null;
+}
+
+/**
+ * 편별 요일 조건이 운행 여부를 바꾸지 않았을 때의 사유 —
+ * 안내문 없는 공휴일이면 `holiday-unconfirmed`, 방학 기간이면 `vacation-timetable`, 아니면 기본(`normal`).
+ * 값은 어느 쪽이든 운행이다(표에 실린 회차).
  */
 function fallback(base: Omit<TripStatus, 'runs' | 'reason'>, date: string, context: TripStatusContext): TripStatus {
+  if (unconfirmedHolidayFor(date, context.dateRules, context.academicEvents) !== null) {
+    return { ...base, runs: true, reason: 'holiday-unconfirmed' };
+  }
   if (containsDate(context.terms, date, 'vacation')) {
     return { ...base, runs: true, reason: 'vacation-timetable' };
   }
@@ -265,13 +303,17 @@ function findDateRule(rules: readonly TripDateRule[] | undefined, date: string):
   return null;
 }
 
-/** 그 날짜를 덮는(기간이 모두 채워진) 학기/방학 구간이 있는가. */
+/** 그 날짜를 덮는 학기/방학 구간이 있는가(`vacation` 은 `end === null` 이어도 `start ≤ date` 면 포함). */
 function containsDate(terms: readonly TripTerm[] | undefined, date: string, kind: string): boolean {
   if (terms === undefined) return false;
   for (const term of terms) {
     if (term.kind !== kind) continue;
     if (term.needsReview === true) continue;
-    if (term.start === null || term.end === null) continue;
+    if (term.start === null) continue;
+    if (term.end === null) {
+      if (kind === 'vacation' && term.start <= date) return true;
+      continue;
+    }
     if (term.start <= date && date <= term.end) return true;
   }
   return false;

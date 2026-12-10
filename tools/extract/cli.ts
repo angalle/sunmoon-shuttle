@@ -28,7 +28,15 @@ import type { DriftReport } from './driftGate.js';
 import type { AiTableExtractor } from './aiTable.js';
 import type { AiStructurer, TermSource } from './types.js';
 import { buildEnrichedTimetable, withAcademicEvents, withExtractionMeta } from './enrich.js';
-import { baselineAcademicEvents, calendarDriftReasons, countByKind, crossCheckCalendar, parseAcademicCalendar } from './calendar.js';
+import {
+  applyCalendarToTerms,
+  baselineAcademicEvents,
+  calendarDriftReasons,
+  countByKind,
+  crossCheckCalendar,
+  detectVacationStaleSchedule,
+  parseAcademicCalendar,
+} from './calendar.js';
 import type { AcademicEvent } from './calendar.js';
 import { calendarPromptTemplateSha256, createDisabledCalendarClassifier } from './aiCalendar.js';
 import type { AiCalendarClassifier } from './aiCalendar.js';
@@ -567,20 +575,7 @@ export async function runExtract(argv: readonly string[], deps: ExtractDeps): Pr
     return 1;
   }
 
-  // ⑤ 조립 + (증거용) 위조 주입
-  const parts = {
-    dateRules: merged.dateRules,
-    terms: merged.terms,
-    tripNotes: rules.tripNotes,
-    stopWindows: rules.stopWindows,
-    tripConditions: rules.tripConditions,
-    routeNotes: rules.routeNotes,
-    notices: rules.notices,
-    dedupedNotices: rules.dedupedNotices,
-  };
-  let enriched = buildEnrichedTimetable(publishBase, parts);
-
-  // ⑤-b 학사일정(docs/10 · T42) — 학사력 텍스트 → 규칙 파서(날짜·분류 정본) → AI 분류 교차검증 → academicEvents
+  // ⑤-b 학사일정(docs/10 · T42·T43) — 학사력 텍스트 → 규칙 파서 → AI 분류 교차검증 → academicEvents + 방학 기간 산정
   //      형식 위반·요일 불일치는 **발행 중단**(조용한 손상 금지). AI 실패는 규칙 분류로 계속한다.
   const calendar = await extractCalendar(args, deps);
   if (calendar.fatal !== null) {
@@ -593,7 +588,27 @@ export async function runExtract(argv: readonly string[], deps: ExtractDeps): Pr
     }));
     return 1;
   }
-  enriched = withAcademicEvents(enriched, calendar.events);
+
+  const termApplication =
+    calendar.events.length > 0
+      ? applyCalendarToTerms(merged.terms, calendar.events)
+      : { terms: merged.terms, warnings: [] as readonly string[] };
+  for (const warning of termApplication.warnings) {
+    deps.log(`[extract] ⚠️ calendar-term: ${warning}`);
+  }
+
+  // ⑤ 조립 + (증거용) 위조 주입
+  const parts = {
+    dateRules: merged.dateRules,
+    terms: termApplication.terms,
+    tripNotes: rules.tripNotes,
+    stopWindows: rules.stopWindows,
+    tripConditions: rules.tripConditions,
+    routeNotes: rules.routeNotes,
+    notices: rules.notices,
+    dedupedNotices: rules.dedupedNotices,
+  };
+  let enriched = withAcademicEvents(buildEnrichedTimetable(publishBase, parts), calendar.events);
 
   if (args.injectFabricated) {
     enriched = { ...enriched, dateRules: [...enriched.dateRules, fabricatedRule(sources)] };
@@ -603,8 +618,27 @@ export async function runExtract(argv: readonly string[], deps: ExtractDeps): Pr
   // ⑥ 검증
   const issues = validateEnriched(enriched, { baseline: base, sources, termSources });
   const fatalIssues = issues.filter((issue) => issue.fatal);
-  const reviewReasons = issues.filter((issue) => !issue.fatal).map((issue) => `${issue.where}: ${issue.message}`);
+  const reviewReasons = [
+    ...issues.filter((issue) => !issue.fatal).map((issue) => `${issue.where}: ${issue.message}`),
+    ...termApplication.warnings.map((warning) => `calendar: ${warning}`),
+  ];
   const needsReview = countNeedsReview(enriched);
+
+  const todayKstIso = new Date(Date.parse(base.source.fetchedAt) + 9 * 3_600_000).toISOString().slice(0, 10);
+  const staleWarning =
+    calendar.events.length > 0
+      ? detectVacationStaleSchedule({
+          todayIso: todayKstIso,
+          terms: enriched.terms,
+          academicEvents: calendar.events,
+        })
+      : null;
+  if (staleWarning !== null) {
+    deps.log(`[extract] ⚠️ 시간표 갱신 지연: ${staleWarning}`);
+    if (typeof process !== 'undefined' && process.env['GITHUB_ACTIONS'] === 'true') {
+      deps.log(`::warning title=시간표 갱신 지연::${staleWarning}`);
+    }
+  }
 
   // ⑥-b §7 드리프트 게이트(T35) — 발행 **직전 발행본**과 비교해 편수·노선·요일·열 키를 본다.
   const baseline = readBaseline(args, deps);

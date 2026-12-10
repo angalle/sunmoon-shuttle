@@ -19,6 +19,7 @@
  */
 
 import { ExtractError } from './types.js';
+import type { Term, TermCalendarSource } from './types.js';
 
 /** 학사일정 분류 — 셔틀 화면에서 쓰는 것만 이름을 갖고, 나머지는 `ignored`(저장은 하되 화면 미노출). */
 export type AcademicEventKind =
@@ -306,4 +307,119 @@ export function baselineAcademicEvents(raw: unknown): { readonly kind: string }[
     (item): item is { kind: string } =>
       typeof item === 'object' && item !== null && typeof (item as Record<string, unknown>)['kind'] === 'string',
   );
+}
+
+// ─────────────────────────── T43: 방학 기간 산정 · 갱신 지연 판정 ───────────────────────────
+
+const DAY_MS = 86_400_000;
+
+function subtractOneDay(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  return new Date(Date.UTC(y, m - 1, d) - DAY_MS).toISOString().slice(0, 10);
+}
+
+export interface DerivedVacationTerm {
+  readonly start: string;
+  readonly end: string | null;
+  readonly calendarSource: TermCalendarSource;
+  /** 학기 끝과 방학 시작 전날이 다르면 경고 문자열(발행은 막지 않음), 일치하면 null */
+  readonly mismatchWarning: string | null;
+}
+
+/**
+ * 학사일정(`academicEvents`)에서 다음/현재 방학 구간을 산정한다(docs/10 §6-4).
+ * - `semesterEnd` 가 있으면 그 이후(`start >= semesterEnd`)의 가장 이른 `vacation-start` 를 고른다(없으면 마지막 `vacation-start`).
+ * - `end` 는 그 뒤 첫 `semester-start` 의 **전날**이고, 다음 학년도 학사력이 없으면 `null`(추측 금지).
+ * - `semesterEnd` 와 `vacation-start` 전날이 다르면 교차검증 경고를 돌려준다.
+ */
+export function deriveVacationTerm(
+  events: readonly AcademicEvent[],
+  semesterEnd: string | null,
+): DerivedVacationTerm | null {
+  const vacStarts = events
+    .filter((event) => event.kind === 'vacation-start')
+    .sort((a, b) => (a.start === b.start ? 0 : a.start < b.start ? -1 : 1));
+  if (vacStarts.length === 0) return null;
+
+  const chosen =
+    (semesterEnd === null ? undefined : vacStarts.find((event) => event.start >= semesterEnd)) ??
+    vacStarts[vacStarts.length - 1];
+  if (chosen === undefined) return null;
+
+  const nextSemesterStart = events
+    .filter((event) => event.kind === 'semester-start' && event.start > chosen.start)
+    .sort((a, b) => (a.start === b.start ? 0 : a.start < b.start ? -1 : 1))[0];
+
+  const end = nextSemesterStart === undefined ? null : subtractOneDay(nextSemesterStart.start);
+  const expectedSemesterEnd = subtractOneDay(chosen.start);
+  const mismatchWarning =
+    semesterEnd !== null && expectedSemesterEnd !== semesterEnd
+      ? `학기 끝(${semesterEnd})과 방학 시작(${chosen.start}) 전날(${expectedSemesterEnd})이 다릅니다`
+      : null;
+
+  return {
+    start: chosen.start,
+    end,
+    calendarSource: {
+      file: chosen.sourcePage,
+      startQuote: chosen.sourceQuote,
+      endQuote: nextSemesterStart?.sourceQuote ?? null,
+    },
+    mismatchWarning,
+  };
+}
+
+/**
+ * 셔틀 페이지에서 방학 기간을 못 찾은 경우(`start === null`) 학사일정으로 `terms[vacation]` 을 채운다(docs/10 §6-4).
+ * 셔틀 페이지가 이미 기간을 준 경우(`periodSearch.result === 'found'`)는 그대로 두고 교차검증 경고만 남긴다.
+ */
+export function applyCalendarToTerms(
+  terms: readonly Term[],
+  events: readonly AcademicEvent[],
+): { readonly terms: readonly Term[]; readonly warnings: readonly string[] } {
+  const semesterEnd = terms.find((term) => term.kind === 'semester')?.end ?? null;
+  const derived = deriveVacationTerm(events, semesterEnd);
+  if (derived === null) return { terms, warnings: [] };
+
+  const warnings: string[] = [];
+  if (derived.mismatchWarning !== null) warnings.push(derived.mismatchWarning);
+
+  const nextTerms = terms.map((term): Term => {
+    if (term.kind !== 'vacation') return term;
+    if (term.periodSearch?.result === 'found' || term.start !== null) return term;
+    return {
+      ...term,
+      start: derived.start,
+      end: derived.end,
+      calendarSource: derived.calendarSource,
+      note:
+        derived.end === null
+          ? '학사일정(academicEvents)으로 방학 시작일을 채움 — 끝은 다음 학년도 학사력 필요(추측 금지)'
+          : '학사일정(academicEvents)으로 방학 기간을 채움',
+      needsReview: derived.mismatchWarning !== null,
+    };
+  });
+  return { terms: nextTerms, warnings };
+}
+
+/**
+ * 시간표 갱신 지연 판정(docs/10 §6-7):
+ * 오늘 >= `vacation-start` 이고 발행본의 학기 끝(`terms[semester].end`) < 오늘 이며
+ * 셔틀 방학 페이지에 기간(`periodSearch.result === 'found'`)이 없으면 경고 문자열을 돌려준다.
+ */
+export function detectVacationStaleSchedule(input: {
+  readonly todayIso: string;
+  readonly terms: readonly Term[];
+  readonly academicEvents: readonly AcademicEvent[];
+}): string | null {
+  const semesterEnd = input.terms.find((term) => term.kind === 'semester')?.end ?? null;
+  if (semesterEnd === null || !(semesterEnd < input.todayIso)) return null;
+
+  const vacation = input.terms.find((term) => term.kind === 'vacation');
+  if (vacation?.periodSearch?.result === 'found') return null;
+
+  const vacStart = deriveVacationTerm(input.academicEvents, semesterEnd)?.start ?? vacation?.start ?? null;
+  if (vacStart === null || !(vacStart <= input.todayIso)) return null;
+
+  return `방학이 시작(${vacStart})됐는데 발행된 학기 시간표(${semesterEnd})가 지났고 셔틀 방학 페이지에 기간이 아직 반영되지 않았습니다`;
 }

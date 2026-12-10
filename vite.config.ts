@@ -42,6 +42,15 @@ function buildSwVersion(now: Date = new Date()): string {
   return `${date}-${time}-${pad(now.getMilliseconds(), 3)}-${gitShortSha()}`;
 }
 
+/**
+ * 이 빌드의 버전 — sw.js 캐시 무효화와 앱 라이브 업데이트(OTA) 번들 버전에 **같은 값**을 쓴다.
+ * CI 가 `BUNDLE_VERSION` 을 주면 그 값을, 아니면 빌드 시각+SHA 를 쓴다.
+ * 앱 코드는 `import.meta.env.VITE_BUNDLE_VERSION` 으로 읽고, 빌드는 `dist/bundle-version.txt` 에도 적는다
+ * (scripts/make_ota_bundle.mjs 가 이 파일로 OTA 매니페스트를 만든다 — 두 값이 어긋날 수 없다).
+ */
+const BUILD_VERSION = process.env.BUNDLE_VERSION?.trim() || buildSwVersion();
+const BUNDLE_VERSION_FILE = 'bundle-version.txt';
+
 /** 자리표시자를 정확히 1개 치환한다 — 0개/2개는 계약 위반이므로 조용히 넘어가지 않고 빌드를 실패시킨다. */
 function renderServiceWorker(sourcePath: string, version: string): string {
   const source = readFileSync(sourcePath, 'utf8');
@@ -64,7 +73,7 @@ function serviceWorkerAutoVersion(): Plugin {
     name: 'sunmoon-shuttle:sw-auto-version',
     enforce: 'post',
     configResolved(config) {
-      version = buildSwVersion();
+      version = BUILD_VERSION;
       const publicDir =
         typeof config.publicDir === 'string' && config.publicDir !== ''
           ? config.publicDir
@@ -98,6 +107,7 @@ function serviceWorkerAutoVersion(): Plugin {
       if (written.includes(SW_VERSION_PLACEHOLDER)) {
         throw new Error('dist/sw.js 에 자리표시자가 남았습니다 — 자동 주입 실패.');
       }
+      writeFileSync(resolve(swDistPath, '..', BUNDLE_VERSION_FILE), `${version}\n`, 'utf8');
     },
   };
 }
@@ -105,6 +115,9 @@ function serviceWorkerAutoVersion(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [serviceWorkerAutoVersion()],
+  define: {
+    'import.meta.env.VITE_BUNDLE_VERSION': JSON.stringify(BUILD_VERSION),
+  },
   build: {
     target: 'es2022',
     outDir: 'dist',

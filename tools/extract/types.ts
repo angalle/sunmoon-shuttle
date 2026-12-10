@@ -216,6 +216,13 @@ export interface RouteNote {
 
 // ─────────────────────────── 학기/방학(갭 ④) ───────────────────────────
 
+/** 학사일정(academicEvents)에서 방학 기간을 산정한 출처(T43 · docs/10 §6-4) */
+export interface TermCalendarSource {
+  readonly file: string;
+  readonly startQuote: string;
+  readonly endQuote: string | null;
+}
+
 export interface Term {
   readonly kind: 'semester' | 'vacation';
   readonly label: string;
@@ -225,6 +232,8 @@ export interface Term {
   readonly timetableSource: string | null;
   /** v3: 기간(방학)을 어디서 찾았고 결과가 무엇인가 — 추측 금지의 기록 */
   readonly periodSearch?: TermPeriodSearch | null;
+  /** T43: 셔틀 방학 페이지에 기간이 없을 때 학사일정에서 산정한 근거 */
+  readonly calendarSource?: TermCalendarSource | null;
   readonly note: string | null;
   readonly sourceQuote: string;
   readonly sourcePage: string;

@@ -21,6 +21,16 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="셔틀버스" />
     <title>선문대 셔틀버스 시간표</title>
+    <!-- 설정 시트에서 고른 테마(라이트·다크)를 첫 화면부터 적용한다 — 깜빡임 방지. 키·규칙은 shared/lib/theme.ts 와 같다 -->
+    <script>
+      try {
+        var t = localStorage.getItem('sunmoon-shuttle:theme');
+        if (t === 'light' || t === 'dark') {
+          document.documentElement.setAttribute('data-theme', t);
+          document.documentElement.style.setProperty('color-scheme', t);
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app">불러오는 중…</div>

@@ -460,8 +460,8 @@ describe('T19 runExtract 통합 — 모의 서버', () => {
     };
     const aiRule = json.dateRules.find((rule) => rule.extractedBy === 'ai');
     expect(aiRule?.needsReview).toBe(true);
-    // 규칙 기준선에도 needsReview 1건(방학 term — 기간 미기재)이 있으므로 AI 항목까지 2건 이상
-    expect(Number(json.source.extraction['needsReview'])).toBeGreaterThanOrEqual(2);
+    // T43부터 학사일정(academicEvents)이 방학 시작일을 채우므로 AI 저신뢰 항목 최소 1건 이상이 남는다
+    expect(Number(json.source.extraction['needsReview'])).toBeGreaterThanOrEqual(1);
     expect(harness.logs.join('\n')).toContain('needsReview');
   });
 

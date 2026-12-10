@@ -117,11 +117,9 @@ tripStatus(trip, date) → { runs: boolean, reason: ReasonCode, label: string, s
 | `중간노선 전용` / `중간노선전용` | `label: "중간노선 전용"`(공백 표기 통일, `sourceQuote` 는 원문) | 2 |
 | 그 외 미해석 | `service: null`, `note` 유지 + `unknownNote` + `needsReview: true` | 0 |
 
-**방학 기간 스냅샷**: 원본 방학 시간표 페이지(`About08_04_03_01_01.aspx`)는 `data/raw/terms/*.html` 규약으로
+**방학 기간 스냅샷 · 학사일정 보완(T43)**: 원본 방학 시간표 페이지(`About08_04_03_01_01.aspx`)는 `data/raw/terms/*.html` 규약으로
 반입한다(파일명이 `<학기>-<노선>-<요일>` 규약 밖이라 `data/raw/` 바로 아래가 아니라 `terms/` 하위에 둔다 —
-노선 파서가 잘못 집어가지 않게). 실제로 2026-10-06 에 1회 반입해 확인한 결과 **본문에 기간 문구가 없다**
-("현재는 2026-2학기 시간표로 운행되고 있습니다") → `start/end = null` 유지 + `periodSearch.result = "not-found"`
-`+ evidenceQuote`(근거 문장) 기록. 추측 금지.
+노선 파서가 잘못 집어가지 않게). 본문에 기간 문구가 없으면 `periodSearch.result = "not-found"` + `evidenceQuote` 를 그대로 유지해 셔틀 페이지 미갱신 사실을 남기고, 학사력(`academicEvents`, `docs/10 §6-4`)에서 `vacation-start`(및 다음 `semester-start` 전날)를 읽을 수 있으면 `terms[vacation].start`/`end` 와 `calendarSource` 를 채운다(다음 학년도 학사력이 없어 끝을 모르면 `end: null`, 추측 금지).
 
 ## 4. 버전·호환 전략 (지난 회귀를 반복하지 않기 위한 필수 조건)
 

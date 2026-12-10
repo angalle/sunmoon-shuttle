@@ -73,6 +73,21 @@ export function formatMonthDayWeekday(isoDate: string): string {
   return `${String(month)}월 ${String(day)}일 (${weekday})`;
 }
 
+/** `YYYY-MM-DD` → `12.08` · `2.28` (월 앞 0 생략, 일 2자리 — `docs/10 §7` 안내줄 표기). */
+export function formatShortMd(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (match === null) return isoDate;
+  return `${String(Number(match[2]))}.${match[3]}`;
+}
+
+/** `YYYY-MM-DD` → `12.08(화)` (`docs/10 §7` 예고 문구). */
+export function formatShortMdWeekday(isoDate: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
+  if (match === null) return isoDate;
+  const weekday = WEEKDAY_LABELS[new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).getUTCDay()] ?? '';
+  return `${String(Number(match[2]))}.${match[3]}(${weekday})`;
+}
+
 /** 기준 시각 대비 경과 시간을 사람 문구로: `방금` · `37분 전` · `5시간 전` · `46일 전`. */
 export function formatAge(fromIso: string, nowMs: number): string {
   const from = new Date(fromIso).getTime();

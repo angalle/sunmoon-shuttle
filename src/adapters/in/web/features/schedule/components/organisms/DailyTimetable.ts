@@ -38,6 +38,18 @@ export interface DailyTimetableProps {
 export function dailyTimetable(props: DailyTimetableProps): HTMLElement {
   const { view } = props;
   const suffix = props.secondary === true ? '-alt' : '';
+  const holidayBanner =
+    props.secondary !== true && view.holidayNotice !== null
+      ? el(
+          'div',
+          {
+            class: 'shuttle-strip shuttle-strip--warn shuttle-timetable__holiday',
+            attrs: { role: 'status' },
+            dataset: { testid: 'holiday-unconfirmed' },
+          },
+          [el('p', { class: 'shuttle-strip__line', text: view.holidayNotice })],
+        )
+      : null;
   return el(
     'section',
     {
@@ -48,6 +60,7 @@ export function dailyTimetable(props: DailyTimetableProps): HTMLElement {
     [
       // 제목은 화면에 보이지 않는다(본문이 곧 시간표다) — 낭독기용 구조만 남긴다.
       el('h2', { class: 'shuttle-sr-only', attrs: { id: props.headingId }, text: UI_TEXT.timetableTitle }),
+      holidayBanner,
       view.rows.length === 0
         ? timetableEmpty(view, props)
         : el(
