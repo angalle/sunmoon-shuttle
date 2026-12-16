@@ -5653,11 +5653,24 @@
       "needsReview": false
     }
   ],
+  "vacationTimetable": {
+    "label": "2026 동계방학",
+    "start": "2026-12-15",
+    "end": "2027-02-26",
+    "closedDayTypes": [
+      "saturday",
+      "sunday"
+    ],
+    "closedOnHolidays": true,
+    "timetableSource": "https://lily.sunmoon.ac.kr/Page2/About/About08_04_03_01_01.aspx",
+    "checkedOn": "2026-12-16",
+    "routes": []
+  },
   "source": {
     "url": "https://lily.sunmoon.ac.kr/Page2/About/About08_04_01.aspx",
     "sourceUpdatedAt": "2026-08-20",
     "fetchedAt": "2026-12-16T13:43:54+09:00",
-    "contentHash": "sha256:5ca1c68cef8b1747c60342bb0d1c79e118527dabfcb7b9685be37f0cbe398712",
+    "contentHash": "sha256:c71543ec1f75ab72007fcd4deb110206c8e9ac8f4b70d604f98669771d2b9835",
     "pages": [
       {
         "routeId": "asan-ktx",

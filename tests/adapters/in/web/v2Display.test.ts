@@ -403,9 +403,9 @@ describe('T17 실제 계약 데이터(data/timetable.json v3) 실측', () => {
     const term = real.terms.find((entry) => entry.kind === 'vacation');
     expect(term?.needsReview).toBe(false);
     expect(term?.start).toBe('2026-12-15');
-    expect(term?.end).toBeNull();
+    expect(term?.end).toBe('2027-02-26');
     expect(vacationNotice(state(TUESDAY, { model: real }))).toBeNull();
-    expect(vacationNotice(state('2026-12-16T09:00:00+09:00', { model: real }))?.text).toBe('방학 기간입니다 (12.15부터)');
+    expect(vacationNotice(state('2026-12-16T09:00:00+09:00', { model: real }))?.text).toBe('방학 기간입니다 (12.15~2.26)');
   });
 
   it('아산KTX 하교 편에는 `약 20분 소요` 보조 문구가 붙는다(실제 데이터)', () => {

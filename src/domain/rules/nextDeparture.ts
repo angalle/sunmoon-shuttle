@@ -3,7 +3,8 @@ import type { DayType } from '../entities/DayType';
 import { findRoute, routeIds, tripsFor, type Schedule } from '../entities/Schedule';
 import { tripDepartureTime, type Trip } from '../entities/Trip';
 import { addKstDays, formatHhMm, formatIsoDate, formatKstIso, kstDayFromInstant, kstInstantOf, parseHhMm, type KstDay } from './kst';
-import { resolveDayService, resolveTripService, type DayServiceStatus } from './serviceDay';
+import { resolveTripService, type DayServiceStatus } from './serviceDay';
+import { resolveScheduleDay, scheduleOn } from './vacation';
 
 /**
  * 다음 출발 계산 규칙 (요구사항 F3 · 수용 기준 AC-3).
@@ -98,8 +99,10 @@ export type NextDepartureResult =
 export function nextDepartures(input: NextDepartureInput): NextDepartureResult {
   const count = input.count ?? DEFAULT_NEXT_DEPARTURE_COUNT;
   const horizonDays = input.horizonDays ?? DEFAULT_HORIZON_DAYS;
-  const route = findRoute(input.schedule, input.routeId);
-  if (route === null) {
+  const known =
+    findRoute(input.schedule, input.routeId) !== null ||
+    (input.schedule.vacation?.routes.some((route) => route.id === input.routeId) ?? false);
+  if (!known) {
     return { status: 'unknown-route', routeId: input.routeId, knownRouteIds: routeIds(input.schedule) };
   }
 
@@ -107,7 +110,7 @@ export function nextDepartures(input: NextDepartureInput): NextDepartureResult {
   const today = kstDayFromInstant(now);
   const warnings = new Set<string>();
 
-  const todayStatus = resolveDayService(today, input.schedule.notices);
+  const todayStatus = resolveScheduleDay(today, input.schedule);
   collect(warnings, todayStatus.warnings);
 
   const departures: NextDeparture[] = [];
@@ -115,11 +118,11 @@ export function nextDepartures(input: NextDepartureInput): NextDepartureResult {
 
   for (let offset = 0; offset <= horizonDays && departures.length < count; offset += 1) {
     const day: KstDay = offset === 0 ? today : addKstDays(today, offset);
-    const dayStatus = offset === 0 ? todayStatus : resolveDayService(day, input.schedule.notices);
+    const dayStatus = offset === 0 ? todayStatus : resolveScheduleDay(day, input.schedule);
     if (offset > 0) collect(warnings, dayStatus.warnings);
     if (!dayStatus.serviceOn) continue;
 
-    const trips = tripsFor(input.schedule, input.routeId, dayStatus.effectiveDayType);
+    const trips = tripsFor(scheduleOn(input.schedule, day), input.routeId, dayStatus.effectiveDayType);
     if (trips.length === 0) {
       emptyScheduleDays += 1;
       continue;

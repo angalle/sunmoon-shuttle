@@ -19,6 +19,19 @@ export interface Semester {
   readonly endsOn: string;
 }
 
+/** 방학 시간표 — 기간 안에서만 학기 노선을 대신한다(선택은 `rules/vacation.ts`). */
+export interface VacationTimetable {
+  /** `YYYY-MM-DD`(첫날·마지막 날 포함) */
+  readonly startsOn: string;
+  readonly endsOn: string;
+  /** 방학 중 매주 쉬는 요일 구분 */
+  readonly closedDayTypes: readonly DayType[];
+  /** 방학 중 쉬는 공휴일(학사일정에서 온 값) */
+  readonly closedDates: readonly { readonly start: string; readonly end: string; readonly label: string }[];
+  /** 방학 노선별 회차 — 시각이 아직 없으면 빈 배열 */
+  readonly routes: readonly Route[];
+}
+
 export interface Schedule {
   readonly schemaVersion: number;
   readonly source: ScheduleSource;
@@ -26,6 +39,8 @@ export interface Schedule {
   readonly dayTypes: readonly DayType[];
   readonly routes: readonly Route[];
   readonly notices: readonly Notice[];
+  /** 방학 시간표 — 없으면(옛 데이터) 학기 시간표만 쓴다. */
+  readonly vacation?: VacationTimetable | null;
 }
 
 /** 노선 id 로 조회. 없으면 null(오류를 던지지 않는다 — 호출부가 명확한 상태로 처리). */

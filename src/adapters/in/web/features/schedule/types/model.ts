@@ -148,6 +148,8 @@ export interface TimetableModel {
   readonly busRefs: readonly { readonly line: string; readonly stop: string; readonly to: string }[];
   readonly contacts: { readonly team: string; readonly tel: string } | null;
   readonly source: SourceView;
+  /** 방학 노선 표(`vacationTimetable.routes` — 없거나 시각이 아직 없으면 빈 배열). 날짜별 선택은 `selectors.modelOn` */
+  readonly vacationRoutes: readonly RouteView[];
   /** 도메인 함수 입력. 외부 계약 → 도메인 모델 정규화 결과(`data/normalize.ts`) */
   readonly schedule: Schedule;
 }

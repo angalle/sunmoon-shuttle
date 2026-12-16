@@ -275,6 +275,7 @@ export const UI_TEXT = {
   academicFromSuffix: '부터',
   holidayUnconfirmedSuffix: '운행 여부 확인 필요',
   staleScheduleWarn: '방학 시간표가 아직 반영되지 않았을 수 있어요 · 학교 공지를 확인하세요',
+  staleSemesterWarn: '새 학기 시간표가 아직 반영되지 않았을 수 있어요 · 학교 공지를 확인하세요',
 
   /** 접힘 1개(안내 패널)에 정리하는 정차 시간창(stopWindows) */
   stopWindowTitle: '정차 시간 안내',

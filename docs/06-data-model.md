@@ -121,6 +121,33 @@ tripStatus(trip, date) → { runs: boolean, reason: ReasonCode, label: string, s
 반입한다(파일명이 `<학기>-<노선>-<요일>` 규약 밖이라 `data/raw/` 바로 아래가 아니라 `terms/` 하위에 둔다 —
 노선 파서가 잘못 집어가지 않게). 본문에 기간 문구가 없으면 `periodSearch.result = "not-found"` + `evidenceQuote` 를 그대로 유지해 셔틀 페이지 미갱신 사실을 남기고, 학사력(`academicEvents`, `docs/10 §6-4`)에서 `vacation-start`(및 다음 `semester-start` 전날)를 읽을 수 있으면 `terms[vacation].start`/`end` 와 `calendarSource` 를 채운다(다음 학년도 학사력이 없어 끝을 모르면 `end: null`, 추측 금지).
 
+## 3-2. 방학 시간표 — 날짜로 고르기 (2026-12-16)
+
+학기 노선(`routes`)은 그대로 두고 **선택 필드** `vacationTimetable` 을 옆에 얹는다. `schemaVersion` 은 3 그대로다
+(옛 앱은 이 키를 무시하고 예전처럼 학기 시간표를 보여 준다).
+
+```jsonc
+"vacationTimetable": {
+  "label": "2026 동계방학", "start": "2026-12-15", "end": "2027-02-26",
+  "closedDayTypes": ["saturday", "sunday"],   // 방학 중 쉬는 요일
+  "closedOnHolidays": true,                   // academicEvents 의 holiday 날짜도 쉰다
+  "timetableSource": "https://…", "checkedOn": "2026-12-16",
+  "routes": []                                // routes[] 와 같은 모양(id·name·byDay). 시각을 아직 모르면 빈 배열
+}
+```
+
+- 입력은 `data/raw/vacation/*.json`, 추출기(`tools/extract/vacation.ts`)가 형식을 검사해 그대로 싣는다. 파일이 여럿이면 시작일이 가장 늦은 것 하나.
+- 앱의 선택 규칙은 `src/domain/rules/vacation.ts` 한 곳이다. **보여 줄 날짜**마다 따로 고르므로 전환 전날 밤의 "다음 버스"도 맞다.
+
+| 날짜 | 방학 시각 있음 | 방학 시각 없음(`routes: []`) |
+|---|---|---|
+| 방학 평일 | 방학 시간표 | 학기 시간표 + "방학 시간표가 아직 반영되지 않았을 수 있어요" |
+| 방학 주말·공휴일 | 운행 없음 + 다음 운행 | 운행 없음(다음 시각은 단정하지 않는다) |
+| 기간 밖 | 학기 시간표 | 학기 시간표 |
+
+- 셔틀 안내문(`notices`)에 그 날짜 안내가 있으면 안내문이 먼저다.
+- `routes` 에 시각이 하나라도 있으면 방학에는 **거기 적힌 노선만** 운행하는 것으로 본다 → 일부 노선만 넣지 않는다.
+
 ## 4. 버전·호환 전략 (지난 회귀를 반복하지 않기 위한 필수 조건)
 
 지난 사고: T16 이 데이터를 v2 로 올렸는데 **앱 캐시 게이트가 v1 만 통과**시켜 폴백이 전면 붕괴했다. 대책을 계약으로 못 박는다.

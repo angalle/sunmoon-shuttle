@@ -19,6 +19,7 @@
  * `extractedBy` 로 규칙/`ai` 출처를 구분한다.
  */
 
+import type { VacationTimetableData } from './vacation.js';
 import type { AcademicEvent } from './calendar.js';
 import type { DayType, Notice, RouteData, SemesterPeriod, Timetable, TripRow } from '../scraper/types.js';
 
@@ -523,6 +524,8 @@ export interface EnrichedTimetableBody extends Omit<Timetable, 'schemaVersion' |
   readonly terms: readonly Term[];
   /** 학사일정(docs/10 · T42) — 학사력 파일이 있을 때만. 선택 필드라 schemaVersion 은 3 그대로(앱은 모르는 필드를 무시) */
   readonly academicEvents?: readonly AcademicEvent[];
+  /** 방학 시간표(docs/06 §3-2) — 선택 필드. 앱이 날짜로 골라 쓰고 옛 앱은 무시한다 */
+  readonly vacationTimetable?: VacationTimetableData;
   readonly source: Timetable['source'];
 }
 

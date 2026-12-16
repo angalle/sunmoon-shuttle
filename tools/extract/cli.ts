@@ -27,7 +27,7 @@ import { checkDrift, driftTableText, forceDrift, parseBaseline, DRIFT_TRIP_THRES
 import type { DriftReport } from './driftGate.js';
 import type { AiTableExtractor } from './aiTable.js';
 import type { AiStructurer, TermSource } from './types.js';
-import { buildEnrichedTimetable, withAcademicEvents, withExtractionMeta } from './enrich.js';
+import { buildEnrichedTimetable, withAcademicEvents, withExtractionMeta, withVacationTimetable } from './enrich.js';
 import {
   applyCalendarToTerms,
   baselineAcademicEvents,
@@ -38,6 +38,8 @@ import {
   parseAcademicCalendar,
 } from './calendar.js';
 import type { AcademicEvent } from './calendar.js';
+import { latestVacation, parseVacationFile } from './vacation.js';
+import type { VacationTimetableData } from './vacation.js';
 import { calendarPromptTemplateSha256, createDisabledCalendarClassifier } from './aiCalendar.js';
 import type { AiCalendarClassifier } from './aiCalendar.js';
 import { computeGapCoverage, countNeedsReview, hasFatal, validateEnriched } from './validate.js';
@@ -104,6 +106,7 @@ export const DEFAULT_RAW_DIR = 'data/raw';
 export const DEFAULT_TERM_DIR = 'data/raw/terms';
 /** 학사력 텍스트 정본 폴더(docs/10 §4 · `scripts/calendar_hwp_to_txt.sh` 산출물 `*.txt`) */
 export const DEFAULT_CALENDAR_DIR = 'data/raw/calendar';
+const DEFAULT_VACATION_DIR = 'data/raw/vacation';
 /** T34: AI 표 초안 **내용 해시 캐시**(§6 — 내용이 같으면 호출 0회) */
 export const DEFAULT_AI_CACHE = '.session-notes/T34-ai-table-cache.json';
 /** T34: AI 표 **초안 산출물**(T35 교차검증 입력) */
@@ -597,6 +600,18 @@ export async function runExtract(argv: readonly string[], deps: ExtractDeps): Pr
     deps.log(`[extract] ⚠️ calendar-term: ${warning}`);
   }
 
+  // ⑤-c 방학 시간표(docs/06 §3-2) — 형식이 틀리면 발행 중단
+  let vacation: VacationTimetableData | null;
+  try {
+    vacation = latestVacation(resolveVacationFiles(deps).map((file) => parseVacationFile(deps.readTextFile(file))));
+  } catch (error) {
+    deps.error(`[extract] 방학 시간표 파일 오류 — **발행하지 않는다**: ${message(error)}`);
+    return 1;
+  }
+  if (vacation !== null) {
+    deps.log(`[extract] 방학 시간표: ${vacation.label} (${vacation.start}~${vacation.end}) · 노선 ${String(vacation.routes.length)}개${vacation.routes.length === 0 ? ' — 편별 시각 없음(앱은 학기 시간표를 계속 보여 준다)' : ''}`);
+  }
+
   // ⑤ 조립 + (증거용) 위조 주입
   const parts = {
     dateRules: merged.dateRules,
@@ -608,7 +623,7 @@ export async function runExtract(argv: readonly string[], deps: ExtractDeps): Pr
     notices: rules.notices,
     dedupedNotices: rules.dedupedNotices,
   };
-  let enriched = withAcademicEvents(buildEnrichedTimetable(publishBase, parts), calendar.events);
+  let enriched = withVacationTimetable(withAcademicEvents(buildEnrichedTimetable(publishBase, parts), calendar.events), vacation);
 
   if (args.injectFabricated) {
     enriched = { ...enriched, dateRules: [...enriched.dateRules, fabricatedRule(sources)] };
@@ -626,7 +641,7 @@ export async function runExtract(argv: readonly string[], deps: ExtractDeps): Pr
 
   const todayKstIso = new Date(Date.parse(base.source.fetchedAt) + 9 * 3_600_000).toISOString().slice(0, 10);
   const staleWarning =
-    calendar.events.length > 0
+    calendar.events.length > 0 && !(vacation !== null && vacation.routes.length > 0 && todayKstIso <= vacation.end)
       ? detectVacationStaleSchedule({
           todayIso: todayKstIso,
           terms: enriched.terms,
@@ -797,6 +812,19 @@ export function resolveCalendarFiles(deps: ExtractDeps): string[] {
       .listFiles(DEFAULT_CALENDAR_DIR)
       .filter((file) => file.endsWith('.txt'))
       .map((file) => `${DEFAULT_CALENDAR_DIR}/${file}`)
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+/** 방학 시간표 파일 — `data/raw/vacation/*.json`(폴더가 없으면 빈 목록 = 단계 건너뜀) */
+export function resolveVacationFiles(deps: ExtractDeps): string[] {
+  try {
+    return deps
+      .listFiles(DEFAULT_VACATION_DIR)
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => `${DEFAULT_VACATION_DIR}/${file}`)
       .sort();
   } catch {
     return [];

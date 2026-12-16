@@ -16,7 +16,8 @@ import {
   type NextDeparture,
   type NextDepartureResult,
 } from '../../../../../../domain/rules/nextDeparture';
-import { resolveDayService, resolveTripService } from '../../../../../../domain/rules/serviceDay';
+import { resolveTripService } from '../../../../../../domain/rules/serviceDay';
+import { hasVacationTimes, resolveScheduleDay, scheduleOn, usesVacationTimetable, vacationOn } from '../../../../../../domain/rules/vacation';
 import {
   tripStatus,
   unconfirmedHolidayFor,
@@ -43,6 +44,23 @@ import type { ScheduleState } from './scheduleStore';
 /** 48시간 — 신선도 경고 기준(docs/00 F5 · 카드 지시) */
 export const STALE_AFTER_HOURS = 48;
 
+/* ───────────────────────── 학기·방학 시간표 선택 ───────────────────────── */
+
+/**
+ * 그 날짜에 쓸 노선 표로 바꾼 모델 — 어느 쪽인지는 도메인(`usesVacationTimetable`)이 날짜로 정한다.
+ * 화면은 노선 표를 읽기 전에 **보여 줄 날짜**로 이 함수를 거친다.
+ */
+export function modelOn(model: TimetableModel, day: KstDay): TimetableModel {
+  if (!usesVacationTimetable(model.schedule, day)) return model;
+  return { ...model, routes: model.vacationRoutes, schedule: scheduleOn(model.schedule, day) };
+}
+
+/** 학기·방학 어느 쪽이든 한 번이라도 나오는 노선(id 중복 없이) — 전환일을 건너 다음 편을 찾을 때 쓴다. */
+function routesInEitherTerm(model: TimetableModel): readonly RouteView[] {
+  const extra = model.vacationRoutes.filter((route) => !model.routes.some((known) => known.id === route.id));
+  return extra.length === 0 ? model.routes : [...model.routes, ...extra];
+}
+
 /* ───────────────────────── 요일 탭 ───────────────────────── */
 
 export interface DayTabView {
@@ -63,7 +81,7 @@ export function dayTabs(state: ScheduleState): readonly DayTabView[] {
   if (model === null) return [];
   const today = todayDayTypeOf(state.nowMs);
   return (['weekday', 'saturday', 'sunday'] as const).map((dayType) => {
-    const routesWithTable = model.routes.filter(
+    const routesWithTable = modelOn(model, referenceDay(state, dayType)).routes.filter(
       (route) => route.status === 'active' && route.byDay[dayType] !== null,
     ).length;
     return {
@@ -93,7 +111,7 @@ export function dayTabsWithoutModel(nowMs: number, dayTypes: readonly ('weekday'
 export function selectedRoute(state: ScheduleState): RouteView | null {
   const model = state.model;
   if (model === null || state.routeId === null) return null;
-  return model.routes.find((route) => route.id === state.routeId) ?? null;
+  return modelOn(model, referenceDay(state, state.dayType)).routes.find((route) => route.id === state.routeId) ?? null;
 }
 
 export function selectedDayTable(state: ScheduleState): DayTableView | null {
@@ -580,7 +598,7 @@ export function stopOptions(state: ScheduleState): readonly StopOptionView[] {
   const model = state.model;
   if (model === null) return [];
   const todays = timetableView(state, 'all').rows;
-  return model.routes
+  return modelOn(model, referenceDay(state, state.dayType)).routes
     .filter((route) => route.status !== 'suspended')
     .filter((route) => Object.values(route.byDay).some((table) => table !== null && table.rows.length > 0))
     .map((route) => ({
@@ -713,7 +731,7 @@ export function serviceNoticeView(state: ScheduleState): ServiceNoticeView | nul
 }
 
 function serviceNoticeOf(day: KstDay, model: TimetableModel): ServiceNoticeView | null {
-  const status = resolveDayService(day, model.schedule.notices);
+  const status = resolveScheduleDay(day, model.schedule);
   if (!status.serviceOn) {
     return {
       kind: 'no-service',
@@ -774,10 +792,10 @@ export function todayBoardView(state: ScheduleState, filter: DirectionFilter = '
     };
   }
 
-  const service = resolveDayService(day, model.schedule.notices);
+  const service = resolveScheduleDay(day, model.schedule);
   const warnings = new Set<string>();
   const upcoming: DepartureEventView[] = [];
-  for (const route of model.routes) {
+  for (const route of routesInEitherTerm(model)) {
     // 운행 중단 노선은 안내 대상이 아니다(상태·사유는 원본 패널이 보여준다).
     if (route.status === 'suspended') continue;
     const result = nextDepartures({
@@ -788,7 +806,11 @@ export function todayBoardView(state: ScheduleState, filter: DirectionFilter = '
     });
     if (!('departures' in result)) continue;
     for (const warning of result.warnings) warnings.add(warning);
-    for (const departure of result.departures) upcoming.push(departureEvent(model, route, departure));
+    for (const departure of result.departures) {
+      // 전환일을 넘는 편은 **그 편의 날짜**에 맞는 표에서 도착·배지를 읽는다.
+      const dated = modelOn(model, kstDayFromInstant(new Date(departure.departureAt)));
+      upcoming.push(departureEvent(dated, dated.routes.find((item) => item.id === route.id) ?? route, departure));
+    }
   }
   upcoming.sort(compareEvents);
 
@@ -822,7 +844,7 @@ export function todayBoardView(state: ScheduleState, filter: DirectionFilter = '
       out: todayEvents.filter((event) => event.direction === 'out').length,
       in: todayEvents.filter((event) => event.direction === 'in').length,
     },
-    todayTotal: service.serviceOn ? countServiceTrips(model, day, service.effectiveDayType) : 0,
+    todayTotal: service.serviceOn ? countServiceTrips(modelOn(model, day), day, service.effectiveDayType) : 0,
     events: filtered,
     next: filtered.slice(0, BOARD_TOP_COUNT),
     nextIsToday: todayEvents.length > 0,
@@ -1139,7 +1161,8 @@ export function fullDayView(
   routeFilter: string | null = null,
 ): FullDayView {
   const dayType = options?.dayType ?? state.dayType;
-  const model = state.model;
+  const day = options?.referenceDay ?? referenceDay(state, dayType);
+  const model = state.model === null ? null : modelOn(state.model, day);
   if (model === null) {
     return {
       dayType,
@@ -1151,9 +1174,8 @@ export function fullDayView(
     };
   }
 
-  const day = options?.referenceDay ?? referenceDay(state, dayType);
   const all: FullTripView[] = [];
-  for (const route of model.routes) {
+  for (const route of isVacationClosed(model, day) ? [] : model.routes) {
     // 운행 중단 노선은 전체 목록에도 올리지 않는다(상태·사유는 이용 안내가 원문으로 보여준다).
     if (route.status === 'suspended') continue;
     if (routeFilter !== null && route.id !== routeFilter) continue;
@@ -1243,15 +1265,25 @@ export function fullDayView(
 
 /**
  * 사유 판정 기준일 — 선택한 요일이 **다음으로 돌아오는 날**(오늘이 그 요일이면 오늘).
- * 달력 산술만 쓴다(도메인 `addKstDays`·`dayTypeFromWeekday`) — 운행 판정은 하지 않는다.
+ * 달력 산술만 쓴다(도메인 `addKstDays`·`dayTypeFromWeekday`). 예외 하나: 방학 중 공휴일은 건너뛴다 —
+ * 일요일에 [평일] 탭을 눌렀는데 월요일이 설 연휴라고 표가 비어 보이면 안 된다.
  */
 function referenceDay(state: ScheduleState, dayType: DayType): KstDay {
   const today = kstDayFromInstant(new Date(state.nowMs));
-  for (let offset = 0; offset < 7; offset += 1) {
+  let first: KstDay | null = null;
+  for (let offset = 0; offset < 14; offset += 1) {
     const day = addKstDays(today, offset);
-    if (dayTypeFromWeekday(day.weekday) === dayType) return day;
+    if (dayTypeFromWeekday(day.weekday) !== dayType) continue;
+    if (first === null) first = day;
+    if (dayType !== 'weekday' || offset === 0 || state.model === null) return day;
+    if (!isVacationClosed(state.model, day)) return day;
   }
-  return today;
+  return first ?? today;
+}
+
+/** 방학 기간인데 쉬는 날(주말·공휴일)인가. */
+function isVacationClosed(model: TimetableModel, day: KstDay): boolean {
+  return vacationOn(model.schedule, day) !== null && !resolveScheduleDay(day, model.schedule).serviceOn;
 }
 
 /**
@@ -1382,7 +1414,7 @@ export function timetableView(state: ScheduleState, filter: DirectionFilter = 'a
   const todayDayType = dayTypeFromDate(now);
   const selectedIsToday = state.dayType === todayDayType;
   const model = state.model;
-  const service = model === null ? null : resolveDayService(today, model.schedule.notices);
+  const service = model === null ? null : resolveScheduleDay(today, model.schedule);
   const noService = selectedIsToday && service !== null && !service.serviceOn;
   const effectiveDayType: DayType =
     selectedIsToday && service !== null && service.serviceOn ? service.effectiveDayType : state.dayType;
@@ -1523,10 +1555,15 @@ export function unconfirmedHolidayNotice(state: ScheduleState, referenceDate: st
 export function staleScheduleNotice(state: ScheduleState): string | null {
   const model = state.model;
   if (model === null) return null;
-  const todayIso = formatIsoDate(kstDayFromInstant(new Date(state.nowMs)));
+  const today = kstDayFromInstant(new Date(state.nowMs));
+  if (usesVacationTimetable(model.schedule, today)) return null;
+  const todayIso = formatIsoDate(today);
   const semesterEnd = model.terms.find((term) => term.kind === 'semester')?.end ?? null;
   if (semesterEnd === null || !ISO_DATE.test(semesterEnd) || !(semesterEnd < todayIso)) return null;
   const vacation = model.terms.find((term) => term.kind === 'vacation');
+  // 방학도 끝났는데 시간표가 지난 학기 것이면 새 학기 시간표를 기다리는 중이다.
+  const vacationEnd = model.schedule.vacation?.endsOn ?? null;
+  if (vacationEnd !== null && semesterEnd < vacationEnd && vacationEnd < todayIso) return UI_TEXT.staleSemesterWarn;
   if (vacation?.periodSearchResult === 'found') return null;
 
   const vacStartFromCalendar = model.academicEvents
@@ -1590,8 +1627,13 @@ export function dayNoticeLines(state: ScheduleState): readonly DayNoticeLine[] {
     // 다음 운행 시각을 함께 알린다(§9-4 ①) — 운행 없음 날에는 학사일정 문구를 겹쳐 띄우지 않는다(AC-AC4).
     const board = todayBoardView(state);
     const next = board.next.at(0);
+    const model = state.model;
+    const nextDay = next === undefined ? null : kstDayFromInstant(new Date(next.departureAt));
+    // 방학 시각이 아직 없으면 다음 편이 학기 시각이다 — 단정해서 알리지 않는다.
+    const nextVacation = model === null || nextDay === null ? null : vacationOn(model.schedule, nextDay);
+    const nextUnknown = nextVacation !== null && !hasVacationTimes(nextVacation);
     const nextPart =
-      next === undefined
+      next === undefined || nextUnknown
         ? ''
         : ` · ${UI_TEXT.boardNextServicePrefix}: ${next.dayLabel} ${next.departure}`;
     return [{ kind: 'no-service', text: `${notice.title} · ${notice.detail}${nextPart}` }];

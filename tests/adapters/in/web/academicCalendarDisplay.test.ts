@@ -23,6 +23,8 @@ import type { ScheduleState } from '../../../../src/adapters/in/web/features/sch
 
 const RAW = JSON.parse(readFileSync(new URL('../../../../data/timetable.json', import.meta.url), 'utf8')) as unknown;
 const REAL = parseTimetable(RAW);
+/** 방학 시간표 칸(docs/06 §3-2)이 없던 발행물 — 예전 판정이 그대로인지 본다. */
+const WITHOUT_VACATION = parseTimetable({ ...(RAW as Record<string, unknown>), vacationTimetable: undefined });
 
 function state(now: string, overrides: Partial<ScheduleState> = {}): ScheduleState {
   return {
@@ -53,8 +55,15 @@ describe('T44 학사일정 화면 안내 (AC-AC3 ~ AC-AC7)', () => {
     ]);
   });
 
+  it('12.16 실제 발행물 — 방학 시각이 아직 없으면 갱신 지연 경고 + 끝 날짜가 있는 방학 안내', () => {
+    expect(dayNoticeLines(state('2026-12-16T09:00:00+09:00'))).toEqual([
+      { kind: 'stale-schedule', text: '방학 시간표가 아직 반영되지 않았을 수 있어요 · 학교 공지를 확인하세요' },
+      { kind: 'vacation', text: '방학 기간입니다 (12.15~2.26)' },
+    ]);
+  });
+
   it('AC-AC3b / AC-AC6: 12.16 — 학기 끝이 지났는데 방학 페이지가 미반영이면 갱신 지연 경고 + 방학 기간 안내', () => {
-    const s = state('2026-12-16T09:00:00+09:00');
+    const s = state('2026-12-16T09:00:00+09:00', { model: WITHOUT_VACATION });
     expect(staleScheduleNotice(s)).toBe('방학 시간표가 아직 반영되지 않았을 수 있어요 · 학교 공지를 확인하세요');
     expect(vacationNotice(s)?.text).toBe('방학 기간입니다 (12.15부터)');
     expect(dayNoticeLines(s)).toEqual([
@@ -64,7 +73,7 @@ describe('T44 학사일정 화면 안내 (AC-AC3 ~ AC-AC7)', () => {
   });
 
   it('AC-AC3c: 12.25 성탄절 — 카드 위 `성탄절 · 운행 여부 확인 필요` 1줄, 목록은 숨기지 않는다', () => {
-    const view = timetableView(state('2026-12-25T09:00:00+09:00'), 'out', 'asan-ktx');
+    const view = timetableView(state('2026-12-25T09:00:00+09:00', { model: WITHOUT_VACATION }), 'out', 'asan-ktx');
     expect(view.noService).toBe(false);
     expect(view.holidayNotice).toBe('성탄절 · 운행 여부 확인 필요');
     expect(view.rows.length).toBeGreaterThan(0);

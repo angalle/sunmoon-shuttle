@@ -18,7 +18,7 @@
 import { DAY_TYPES, isDayType, weekdayCodesOf, type DayType } from '../../../../../../domain/entities/DayType';
 import type { Notice } from '../../../../../../domain/entities/Notice';
 import type { Route } from '../../../../../../domain/entities/Route';
-import type { Schedule } from '../../../../../../domain/entities/Schedule';
+import type { Schedule, VacationTimetable } from '../../../../../../domain/entities/Schedule';
 import type { Trip, TripServiceCondition } from '../../../../../../domain/entities/Trip';
 import type {
   BusRef,
@@ -100,8 +100,9 @@ export function parseTimetable(raw: unknown): TimetableModel {
   };
   // v2 — 없으면 빈 배열(v1 파일도 그대로 동작 = 무중단 하위호환).
   const dateRules = parseDateRules(root['dateRules']);
-  const terms = parseTerms(root['terms']);
   const academicEvents = parseAcademicEvents(root['academicEvents']);
+  const vacation = parseVacationTimetable(root['vacationTimetable'], academicEvents);
+  const terms = withVacationEnd(parseTerms(root['terms']), vacation?.domain ?? null);
 
   const schedule: Schedule = {
     schemaVersion,
@@ -115,6 +116,7 @@ export function parseTimetable(raw: unknown): TimetableModel {
     dayTypes,
     routes: domainRoutes,
     notices: toDomainNotices(notices),
+    vacation: vacation?.domain ?? null,
   };
 
   return {
@@ -130,8 +132,61 @@ export function parseTimetable(raw: unknown): TimetableModel {
     busRefs,
     contacts,
     source,
+    vacationRoutes: vacation?.views ?? [],
     schedule,
   };
+}
+
+/**
+ * `vacationTimetable`(선택 필드) — 학기 노선(`routes`)은 그대로 두고 방학용 표를 **옆에** 얹은 것이다.
+ * 옛 앱은 이 키를 모르므로 무시하고 학기 시간표를 계속 보여 준다(schemaVersion 3 유지).
+ * 보조 데이터라 깨져 있으면 통째로 버리고 학기 시간표로 동작한다(앱이 죽지 않는다).
+ */
+function parseVacationTimetable(
+  raw: unknown,
+  academicEvents: readonly AcademicEventView[],
+): { readonly domain: VacationTimetable; readonly views: readonly RouteView[] } | null {
+  const record = recordOrNull(raw);
+  if (record === null) return null;
+  const startsOn = record['start'];
+  const endsOn = record['end'];
+  if (typeof startsOn !== 'string' || !ISO_DATE.test(startsOn)) return null;
+  if (typeof endsOn !== 'string' || !ISO_DATE.test(endsOn) || endsOn < startsOn) return null;
+  let parsed: readonly ParsedRoute[];
+  try {
+    parsed = requireArray(record['routes'] ?? [], '$.vacationTimetable.routes').map((route, index) =>
+      parseRoute(route, `$.vacationTimetable.routes[${index}]`),
+    );
+  } catch (error) {
+    if (!(error instanceof TimetableDataError)) throw error;
+    parsed = [];
+  }
+  const closedDates =
+    record['closedOnHolidays'] === true
+      ? academicEvents
+          .filter((event) => event.kind === 'holiday' && !event.needsReview)
+          .map((event) => ({ start: event.start, end: event.end ?? event.start, label: event.label }))
+      : [];
+  return {
+    domain: {
+      startsOn,
+      endsOn,
+      closedDayTypes: dayTypesOf(record['closedDayTypes']),
+      closedDates,
+      routes: parsed.map((route) => route.domain),
+    },
+    views: parsed.map((route) => route.view),
+  };
+}
+
+/** 학사력만으로는 동계방학 끝을 모른다(`end: null`) → 방학 시간표의 마지막 날로 채운다. */
+function withVacationEnd(terms: readonly TermView[], vacation: VacationTimetable | null): readonly TermView[] {
+  if (vacation === null) return terms;
+  return terms.map((term) =>
+    term.kind === 'vacation' && term.end === null && term.start === vacation.startsOn
+      ? { ...term, end: vacation.endsOn }
+      : term,
+  );
 }
 
 interface ParsedRoute {
