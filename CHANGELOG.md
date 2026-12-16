@@ -23,6 +23,9 @@
 - 개인정보처리방침 v1.2: 네이버 지도로 넘길 때의 안내를 추가했다.
 
 ### iOS 앱 (새로 추가)
+- 버튼을 빠르게 두 번 누르면 화면이 확대되던 문제를 고쳤다(두 손가락 확대는 유지). 설정 시트의 선택 칸 옆에 세로줄이 남던 문제도 고쳤다(2026-12-16).
+- 개인정보 매니페스트(`ios/App/App/PrivacyInfo.xcprivacy`)를 추가했다 — 라이브 업데이트 플러그인이 쓰는 API 신고용. 수집·추적은 없다.
+- App Store 등록 문구·심사 메모·스크린샷 초안: `store/appstore/`.
 - Capacitor iOS 프로젝트(`ios/`, Swift Package Manager)를 추가했다. 앱 ID는 Android와 같은 `com.angalle.sunmoonshuttle`, 버전 1.0.3.
 - 앱 아이콘·스플래시는 `scripts/generate_ios_res.mjs`가 웹·안드로이드와 같은 그림으로 만든다(아이콘은 알파 없는 1024 RGB).
 - 시뮬레이터 실측: 주소창 없이 시간표가 뜨고, 지도 버튼을 누르면 네이버 지도 앱이 없을 때 Safari로 자동차 길찾기가 열린다. 빌드·출시 방법은 `ios/README.md`.

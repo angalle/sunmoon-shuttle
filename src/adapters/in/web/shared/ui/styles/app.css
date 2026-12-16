@@ -7,6 +7,8 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  /* iOS 앱에서 버튼을 빠르게 두 번 누르면 화면이 확대되던 문제 — 두 번 탭 확대만 막고 두 손가락 확대는 남긴다 */
+  touch-action: manipulation;
 }
 
 html {
@@ -1905,6 +1907,12 @@ button.shuttle-dirhead:active .shuttle-dirhead__arrow {
   background: var(--color-surface-alt);
   border-radius: var(--radius-lg);
   overflow: hidden;
+}
+
+/* 시트를 열면 선택된 칸으로 포커스가 가는데, 테두리가 overflow 에 잘려 세로줄만 남았다(iOS).
+   라디오는 포커스 = 선택이라 선택 표시(배경·밑줄)가 포커스 표시를 겸한다. */
+.shuttle-segment [aria-checked='true']:focus-visible {
+  outline: none;
 }
 
 .shuttle-settings__group {

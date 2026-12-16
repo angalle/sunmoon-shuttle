@@ -39,6 +39,7 @@ node scripts/generate_ios_res.mjs                                           # �
 | `Info.plist` `CFBundleDevelopmentRegion` | `ko` | 한국어 앱 |
 | `Info.plist` `UIRequiredDeviceCapabilities` | `arm64` | 템플릿의 `armv7` 은 낡은 값 |
 | `Info.plist` `ITSAppUsesNonExemptEncryption` | `false` | 자체 암호화 없음(HTTPS 만) → 업로드마다 수출 규정 질문을 건너뛴다 |
+| `App/PrivacyInfo.xcprivacy` (Resources 에 포함) | UserDefaults `CA92.1` · 파일 날짜 `C617.1` · 저장 공간 `E174.1` · 수집 0 · 추적 없음 | 라이브 업데이트 플러그인이 이 API 들을 쓰는데 자체 매니페스트가 없다 → 없으면 업로드 때 ITMS-91053 경고·거절 |
 | `project.pbxproj` `MARKETING_VERSION` | Android `versionName` 과 같게 | 스토어 표기 버전 |
 
 ## 네이버 지도 버튼 (iOS 앱)
