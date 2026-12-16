@@ -179,11 +179,11 @@ function parseVacationTimetable(
   };
 }
 
-/** 학사력만으로는 동계방학 끝을 모른다(`end: null`) → 방학 시간표의 마지막 날로 채운다. */
+/** 방학 끝은 셔틀 방학 시간표의 마지막 날이 학사력(개강 전날)보다 먼저다 — 안내와 운행 판정이 같은 기간을 쓴다. */
 function withVacationEnd(terms: readonly TermView[], vacation: VacationTimetable | null): readonly TermView[] {
   if (vacation === null) return terms;
   return terms.map((term) =>
-    term.kind === 'vacation' && term.end === null && term.start === vacation.startsOn
+    term.kind === 'vacation' && term.start === vacation.startsOn
       ? { ...term, end: vacation.endsOn }
       : term,
   );

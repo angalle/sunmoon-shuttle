@@ -37,7 +37,7 @@
 | 항목 | 누가 | 근거 |
 |---|---|---|
 | Play Console 첫 업로드(내부/비공개 테스트) | 사람(계정) | `android/README.md` "Play 첫 업로드" (11/14 비공개 테스트 게시) |
-| 2027학년도 학사력 반입(2월 무렵) — 동계방학 끝·다음 전환 주간이 정해진다 | 사람 | `data/raw/calendar/README.md` |
+| ~~2027학년도 학사력 반입~~ — 2026-12-16 반입, 이후 매주 자동(`calendar.yml`) | 자동 | `data/raw/calendar/README.md` |
 | iOS 실기기 확인 | 사람 | `scripts/qa/iOS-CHECKLIST.md` |
 
 ## 실행 3단계 (계획 확정 후)
@@ -129,7 +129,7 @@ const result = nextDepartures({
 |---|---|---|
 | `data/raw/*.html` | 셔틀 시간표(노선 × 요일) | 기존 방식 — 파일명 `<학기>-<노선>-<요일>.html` |
 | `data/raw/terms/*.html` | 방학 시간표 페이지 | 기존 방식 |
-| `data/raw/calendar/<N>학년도-학사력.{hwp,txt}` | **학사력(1년치 학사일정)** — 학년도마다 1회 | [`data/raw/calendar/README.md`](data/raw/calendar/README.md) (`docs/10` · T41) — hwp 내려받기 → `scripts/calendar_hwp_to_txt.sh` |
+| `data/raw/calendar/<N>학년도-학사력.txt` | **학사력(1년치 학사일정)** — 매주 자동 갱신(`calendar.yml`) | [`data/raw/calendar/README.md`](data/raw/calendar/README.md) (`docs/10`) |
 
 - **발행은 `npm run extract`**(규칙 + AI 교차검증 + 드리프트 게이트 → schemaVersion 3)로 한다.
 - ⚠️ `npm run scrape -- --local …` 는 **옛 v1 계약으로 `data/timetable.json` 을 덮어쓴다**(`dateRules`·`terms` 가 사라진다). 조사용으로 돌릴 때는 반드시 `--out <임시경로>` 를 붙인다. (2026-11-08 실제로 작업 사본이 v1 으로 덮여 T41 에서 HEAD 로 복원했다.)
@@ -143,5 +143,6 @@ const result = nextDepartures({
 | `docs/03-verification.md` | AC ↔ 테스트 매핑·실행 명령·증거 형식·미달 처리 |
 | `docs/04-tasks.md` | 보드 slug·태스크 10건·의존관계·가정·**결정 대기 목록** |
 | `docs/09-ui-refresh.md` | 시간표 UI 리프레시(로고 문양 색 v3 적용) |
+| `docs/14-data-pipeline.md` | **데이터 배치 구조** — 무엇이 자동이고 무엇이 아닌지 |
 | `docs/10-academic-calendar.md` | **학사일정 연동 계획**(공휴일·방학·시험 기간 · T41~T45) |
 | `docs/05-store-listing.md` | **스토어 등록 문구**(한/영·길이 제한 실측)·카테고리·콘텐츠 등급 근거·Data safety 초안·**개인정보처리방침 URL**·비공식 고지 |

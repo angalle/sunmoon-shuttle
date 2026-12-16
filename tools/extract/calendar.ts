@@ -12,7 +12,7 @@
  * 출력: `academicEvents[]` — 날짜(ISO)·분류(kind)·원문 인용. 순수 함수(파일 IO 없음).
  *
  * 원칙(docs/08 §3 와 같다):
- *  - 날짜·요일은 **원문 토큰만** 쓴다. 연도는 제목/월 머리글에서 오고, **요일이 실제 달력과 다르면 즉시 실패**한다.
+ *  - 날짜·요일은 **원문 토큰만** 쓴다. 연도는 제목/월 머리글에서 오고, 요일이 실제 달력과 다르면 실패한다(학기·방학과 무관한 일정의 오기 2건까지는 `needsReview` 로 남긴다).
  *  - 형식이 낯선 `◉` 줄은 조용히 건너뛰지 않고 실패한다(조용한 손상 금지).
  *  - 분류는 문자열 패턴 표(`CALENDAR_RULES`) 하나 — 위에서부터 먼저 맞는 것. 아무것도 안 맞으면 `ignored`.
  *  - AI 는 분류만 교차검증한다(`aiCalendar.ts` → `crossCheckCalendar`). 날짜는 AI 가 만들지 않는다.
@@ -70,7 +70,7 @@ export const CALENDAR_RULES: readonly CalendarRule[] = [
   {
     kind: 'holiday',
     pattern:
-      /(신정|설날|삼일절|어린이날|부처님\s*오신\s*날|현충일|광복절|추석|개천절|한글날|성탄절|대체\s*공휴일|개교기념일|근로자의\s*날|선거)/,
+      /(신정|설날|삼일절|어린이날|부처님\s*오신\s*날|현충일|광복절|추석|개천절|한글날|성탄절|대체\s*공휴일|개교기념일|근로자의\s*날|노동절|제헌절|선거)/,
   },
   { kind: 'observance', pattern: /(참부모의\s*날|참자녀의\s*날)/ },
 ];
@@ -106,7 +106,14 @@ export interface AcademicEvent {
 export interface CalendarParseResult {
   readonly academicYear: number;
   readonly events: readonly AcademicEvent[];
+  /** 원본 요일 오기로 보고 `needsReview` 로 남긴 줄(사유) */
+  readonly weekdayMismatches: readonly string[];
 }
+
+/** 학기·방학을 가르는 날짜 — 요일이 하나라도 어긋나면 발행하지 않는다 */
+const TERM_KINDS: readonly AcademicEventKind[] = ['vacation-start', 'semester-start', 'semester-end'];
+/** 학사력 1개에서 봐주는 요일 오기 수(실측: 2027학년도 `25(금) 성탄절` 1건 — 실제 토요일) */
+const MAX_WEEKDAY_TYPOS = 2;
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 const TITLE_RE = /^(\d{4})학년도 학사력$/;
@@ -132,12 +139,13 @@ function weekdayOf(iso: string): string {
 
 /**
  * 학사력 텍스트 → `academicEvents[]`.
- * 실패(형식 위반·요일 불일치·존재하지 않는 날짜)는 `ExtractError` 로 던진다 — 발행 중단 사유다.
+ * 실패(형식 위반·존재하지 않는 날짜·학기/방학 날짜의 요일 불일치·요일 오기 3건 이상)는 `ExtractError` 로 던진다 — 발행 중단 사유다.
  */
 export function parseAcademicCalendar(text: string, sourcePage: string): CalendarParseResult {
   let academicYear: number | null = null;
   let month: { year: number; month: number; explicitYear: boolean } | null = null;
   const events: AcademicEvent[] = [];
+  const mismatches: string[] = [];
 
   const lines = text.split(/\r?\n/);
   lines.forEach((rawLine, index) => {
@@ -185,18 +193,18 @@ export function parseAcademicCalendar(text: string, sourcePage: string): Calenda
 
     const weekdays = end === null ? [startWd ?? ''] : [startWd ?? '', endWd ?? ''];
     const actual = end === null ? [weekdayOf(start)] : [weekdayOf(start), weekdayOf(end)];
-    weekdays.forEach((written, i) => {
-      if (written !== actual[i]) {
-        throw new ExtractError(
-          `${where}: 요일 불일치 — 원문 "${written}" · 실제 ${i === 0 ? start : (end ?? '')} 는 "${actual[i] ?? ''}" (연도 추론 오류 또는 원본 오기)`,
-        );
-      }
-    });
-
+    const mismatch = weekdays.findIndex((written, i) => written !== actual[i]);
     const cleanLabel = (label ?? '').trim();
+    const kind = classifyCalendarLabel(cleanLabel);
+    if (mismatch !== -1) {
+      const reason = `${where}: 요일 불일치 — 원문 "${weekdays[mismatch] ?? ''}" · 실제 ${mismatch === 0 ? start : (end ?? '')} 는 "${actual[mismatch] ?? ''}" (연도 추론 오류 또는 원본 오기)`;
+      mismatches.push(reason);
+      // 연도를 잘못 읽었으면 거의 모든 줄이 어긋난다. 몇 줄뿐이면 학교의 오기로 보고 `needsReview` 로 남긴다.
+      if (TERM_KINDS.includes(kind) || mismatches.length > MAX_WEEKDAY_TYPOS) throw new ExtractError(reason);
+    }
     events.push({
       label: cleanLabel,
-      kind: classifyCalendarLabel(cleanLabel),
+      kind,
       start,
       end,
       weekdays,
@@ -204,13 +212,13 @@ export function parseAcademicCalendar(text: string, sourcePage: string): Calenda
       sourceQuote: line,
       sourcePage,
       extractedBy: 'rule',
-      needsReview: false,
+      needsReview: mismatch !== -1,
     });
   });
 
   if (academicYear === null) throw new ExtractError(`${sourcePage}: 학년도 제목(\`N학년도 학사력\`)을 찾지 못했다`);
   if (events.length === 0) throw new ExtractError(`${sourcePage}: 일정이 0건이다 — 변환이 잘못됐는지 확인`);
-  return { academicYear, events };
+  return { academicYear, events, weekdayMismatches: mismatches };
 }
 
 // ─────────────────────────── AI 교차검증 ───────────────────────────

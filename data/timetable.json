@@ -4426,14 +4426,14 @@
       "kind": "vacation",
       "label": "방학",
       "start": "2026-12-15",
-      "end": null,
+      "end": "2027-03-01",
       "timetableSource": "https://lily.sunmoon.ac.kr/Page2/About/About08_04_03_01_01.aspx",
       "periodSearch": {
         "file": "data/raw/terms/2026-2학기-방학.html",
         "result": "not-found",
         "evidenceQuote": "방학 시간표 승강장 위치안내 통학버스 / 셔틀버스 / 시내버스 현재는 2026-2학기 시간표로 운행되고 있습니다. 학기중 시간표를 확인해주시기 바랍니다. 감사합니다. 게재된 자료의 내용 또는 운영에 대한 개선 사항이 있을 시 콘텐츠 관리 담당자에게 연락하시기 바랍니다. 콘텐츠 관리 담당 : 학생지원팀 Tel : 041-530-2152 최근 업데이트 : 20"
       },
-      "note": "학사일정(academicEvents)으로 방학 시작일을 채움 — 끝은 다음 학년도 학사력 필요(추측 금지)",
+      "note": "학사일정(academicEvents)으로 방학 기간을 채움",
       "sourceQuote": "방학 시간표",
       "sourcePage": "data/raw/2026-2학기-asan-ktx-평일.html",
       "extractedBy": "rule",
@@ -4442,7 +4442,7 @@
       "calendarSource": {
         "file": "data/raw/calendar/2026학년도-학사력.txt",
         "startQuote": "◉ 15(화) 동계방학/계절학기 시작",
-        "endQuote": null
+        "endQuote": "◉ 2(화) 개강일, 학기개시일, 입학일"
       }
     }
   ],
@@ -5651,6 +5651,971 @@
       "sourcePage": "data/raw/calendar/2026학년도-학사력.txt",
       "extractedBy": "rule",
       "needsReview": false
+    },
+    {
+      "label": "삼일절",
+      "kind": "holiday",
+      "start": "2027-03-01",
+      "end": null,
+      "weekdays": [
+        "월"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 1(월) 삼일절",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "개강일, 학기개시일, 입학일",
+      "kind": "semester-start",
+      "start": "2027-03-02",
+      "end": null,
+      "weekdays": [
+        "화"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 2(화) 개강일, 학기개시일, 입학일",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수강신청 최종정정, 복수․부전공, 조기졸업, 대체교과목 신청",
+      "kind": "ignored",
+      "start": "2027-03-02",
+      "end": "2027-03-08",
+      "weekdays": [
+        "화",
+        "월"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 2(화)~ 8(월) 수강신청 최종정정, 복수․부전공, 조기졸업, 대체교과목 신청",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수강과목 포기",
+      "kind": "ignored",
+      "start": "2027-03-22",
+      "end": "2027-03-24",
+      "weekdays": [
+        "월",
+        "수"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 22(월)~24(수) 수강과목 포기",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수업일수 1/4(개강 후 19일째)",
+      "kind": "ignored",
+      "start": "2027-03-26",
+      "end": null,
+      "weekdays": [
+        "금"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 26(금) 수업일수 1/4(개강 후 19일째)",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수업일수 1/3(개강 후 25일째)",
+      "kind": "ignored",
+      "start": "2027-04-05",
+      "end": null,
+      "weekdays": [
+        "월"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 5(월) 수업일수 1/3(개강 후 25일째)",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "참부모의 날(음3.1)",
+      "kind": "observance",
+      "start": "2027-04-07",
+      "end": null,
+      "weekdays": [
+        "수"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 7(수) 참부모의 날(음3.1)",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "중간고사",
+      "kind": "exam",
+      "start": "2027-04-20",
+      "end": "2027-04-26",
+      "weekdays": [
+        "화",
+        "월"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 20(화)~26(월) 중간고사",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수업일수 1/2(개강 후 38일째)",
+      "kind": "ignored",
+      "start": "2027-04-22",
+      "end": null,
+      "weekdays": [
+        "목"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 22(목) 수업일수 1/2(개강 후 38일째)",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "노동절",
+      "kind": "holiday",
+      "start": "2027-05-01",
+      "end": null,
+      "weekdays": [
+        "토"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 1(토) 노동절",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "노동절 대체공휴일",
+      "kind": "holiday",
+      "start": "2027-05-03",
+      "end": null,
+      "weekdays": [
+        "월"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 3(월) 노동절 대체공휴일",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "어린이날",
+      "kind": "holiday",
+      "start": "2027-05-05",
+      "end": null,
+      "weekdays": [
+        "수"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 5(수) 어린이날",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "부처님오신날",
+      "kind": "holiday",
+      "start": "2027-05-13",
+      "end": null,
+      "weekdays": [
+        "목"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 13(목) 부처님오신날",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "선문대동제(축제)",
+      "kind": "ignored",
+      "start": "2027-05-19",
+      "end": "2027-05-20",
+      "weekdays": [
+        "수",
+        "목"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 19(수)~20(목) 선문대동제(축제)",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "현충일",
+      "kind": "holiday",
+      "start": "2027-06-06",
+      "end": null,
+      "weekdays": [
+        "일"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 6(일) 현충일",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "기말고사",
+      "kind": "exam",
+      "start": "2027-06-08",
+      "end": "2027-06-14",
+      "weekdays": [
+        "화",
+        "월"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 8(화)~14(월) 기말고사",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "하계방학/계절학기 시작",
+      "kind": "vacation-start",
+      "start": "2027-06-15",
+      "end": null,
+      "weekdays": [
+        "화"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 15(화) 하계방학/계절학기 시작",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "성적공고/이의신청 및 정정",
+      "kind": "ignored",
+      "start": "2027-06-21",
+      "end": "2027-06-23",
+      "weekdays": [
+        "월",
+        "수"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 21(월)~23(수) 성적공고/이의신청 및 정정",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "2027-2학기 휴학신청(1차), 복학, 전과, 유급신청",
+      "kind": "ignored",
+      "start": "2027-07-12",
+      "end": "2027-07-14",
+      "weekdays": [
+        "월",
+        "수"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 12(월)~14(수) 2027-2학기 휴학신청(1차), 복학, 전과, 유급신청",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "제헌절",
+      "kind": "holiday",
+      "start": "2027-07-17",
+      "end": null,
+      "weekdays": [
+        "토"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 17(토) 제헌절",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "제헌절 대체공휴일",
+      "kind": "holiday",
+      "start": "2027-07-19",
+      "end": null,
+      "weekdays": [
+        "월"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 19(월) 제헌절 대체공휴일",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "2027-2학기 수강신청",
+      "kind": "ignored",
+      "start": "2027-08-05",
+      "end": "2027-08-09",
+      "weekdays": [
+        "목",
+        "월"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 5(목)~9(월) 2027-2학기 수강신청",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "2026-후기 졸업일",
+      "kind": "ignored",
+      "start": "2027-08-12",
+      "end": null,
+      "weekdays": [
+        "목"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 12(목) 2026-후기 졸업일",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "광복절",
+      "kind": "holiday",
+      "start": "2027-08-15",
+      "end": null,
+      "weekdays": [
+        "일"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 15(일) 광복절",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "광복절 대체공휴일",
+      "kind": "holiday",
+      "start": "2027-08-16",
+      "end": null,
+      "weekdays": [
+        "월"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 16(월) 광복절 대체공휴일",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "2027-2 등록기간",
+      "kind": "ignored",
+      "start": "2027-08-23",
+      "end": "2027-08-27",
+      "weekdays": [
+        "월",
+        "금"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 23(월)~27(금) 2027-2 등록기간",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "2027-2학기 휴학신청(2차)",
+      "kind": "ignored",
+      "start": "2027-08-25",
+      "end": "2027-08-31",
+      "weekdays": [
+        "수",
+        "화"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 25(수)~31(화) 2027-2학기 휴학신청(2차)",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "개강일, 학기개시일, 입학일",
+      "kind": "semester-start",
+      "start": "2027-09-01",
+      "end": null,
+      "weekdays": [
+        "수"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 1(수) 개강일, 학기개시일, 입학일",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수강신청 최종정정, 복수․부전공, 조기졸업, 대체교과목 신청",
+      "kind": "ignored",
+      "start": "2027-09-01",
+      "end": "2027-09-07",
+      "weekdays": [
+        "수",
+        "화"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 1(수)~7(화) 수강신청 최종정정, 복수․부전공, 조기졸업, 대체교과목 신청",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "추석 연휴",
+      "kind": "holiday",
+      "start": "2027-09-14",
+      "end": "2027-09-16",
+      "weekdays": [
+        "화",
+        "목"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 14(화)~16(목) 추석 연휴",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "신입학 수시모집 원서접수",
+      "kind": "ignored",
+      "start": "2027-09-20",
+      "end": "2027-09-23",
+      "weekdays": [
+        "월",
+        "목"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 20(월)~23(목) 신입학 수시모집 원서접수",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수업일수 1/4(개강 후 19일째)",
+      "kind": "ignored",
+      "start": "2027-09-27",
+      "end": null,
+      "weekdays": [
+        "월"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 27(월) 수업일수 1/4(개강 후 19일째)",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수강과목 포기",
+      "kind": "ignored",
+      "start": "2027-09-27",
+      "end": "2027-09-29",
+      "weekdays": [
+        "월",
+        "수"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 27(월)~29(수) 수강과목 포기",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "개천절",
+      "kind": "holiday",
+      "start": "2027-10-03",
+      "end": null,
+      "weekdays": [
+        "일"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 3(일) 개천절",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "개천절 대체공휴일",
+      "kind": "holiday",
+      "start": "2027-10-04",
+      "end": null,
+      "weekdays": [
+        "월"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 4(월) 개천절 대체공휴일",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수업일수 1/3(개강 후 25일째)",
+      "kind": "ignored",
+      "start": "2027-10-05",
+      "end": null,
+      "weekdays": [
+        "화"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 5(화) 수업일수 1/3(개강 후 25일째)",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "한글날",
+      "kind": "holiday",
+      "start": "2027-10-09",
+      "end": null,
+      "weekdays": [
+        "토"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 9(토) 한글날",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "한글날 대체공휴일",
+      "kind": "holiday",
+      "start": "2027-10-11",
+      "end": null,
+      "weekdays": [
+        "월"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 11(월) 한글날 대체공휴일",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수시모집 면접고사",
+      "kind": "ignored",
+      "start": "2027-10-16",
+      "end": null,
+      "weekdays": [
+        "토"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 16(토) 수시모집 면접고사",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "중간고사",
+      "kind": "exam",
+      "start": "2027-10-20",
+      "end": "2027-10-26",
+      "weekdays": [
+        "수",
+        "화"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 20(수)~26(화) 중간고사",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수시모집 실기고사",
+      "kind": "ignored",
+      "start": "2027-10-22",
+      "end": "2027-10-23",
+      "weekdays": [
+        "금",
+        "토"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 22(금)~23(토) 수시모집 실기고사",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수업일수 1/2(개강 후 38일째)",
+      "kind": "ignored",
+      "start": "2027-10-22",
+      "end": null,
+      "weekdays": [
+        "금"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 22(금) 수업일수 1/2(개강 후 38일째)",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "개교기념일",
+      "kind": "holiday",
+      "start": "2027-10-28",
+      "end": null,
+      "weekdays": [
+        "목"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 28(목) 개교기념일",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "참자녀의 날(음10.1)",
+      "kind": "observance",
+      "start": "2027-10-29",
+      "end": null,
+      "weekdays": [
+        "금"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 29(금) 참자녀의 날(음10.1)",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수시모집 최초합격자 발표(교과, 실기)",
+      "kind": "ignored",
+      "start": "2027-11-04",
+      "end": null,
+      "weekdays": [
+        "목"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 4(목) 수시모집 최초합격자 발표(교과, 실기)",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수시모집 최초합격자 발표(종합, 면접)",
+      "kind": "ignored",
+      "start": "2027-11-11",
+      "end": null,
+      "weekdays": [
+        "목"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 11(목) 수시모집 최초합격자 발표(종합, 면접)",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "기말고사",
+      "kind": "exam",
+      "start": "2027-12-08",
+      "end": "2027-12-14",
+      "weekdays": [
+        "수",
+        "화"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 8(수)~14(화) 기말고사",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "동계방학/계절학기 시작",
+      "kind": "vacation-start",
+      "start": "2027-12-15",
+      "end": null,
+      "weekdays": [
+        "수"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 15(수) 동계방학/계절학기 시작",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "성적공고/이의신청 및 정정",
+      "kind": "ignored",
+      "start": "2027-12-21",
+      "end": "2027-12-23",
+      "weekdays": [
+        "화",
+        "목"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 21(화)~23(목) 성적공고/이의신청 및 정정",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수시모집 최초합격자 문서등록",
+      "kind": "ignored",
+      "start": "2027-12-22",
+      "end": "2027-12-24",
+      "weekdays": [
+        "수",
+        "금"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 22(수)~24(금) 수시모집 최초합격자 문서등록",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "성탄절",
+      "kind": "holiday",
+      "start": "2027-12-25",
+      "end": null,
+      "weekdays": [
+        "금"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 25(금) 성탄절",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": true
+    },
+    {
+      "label": "성탄절 대체공휴일",
+      "kind": "holiday",
+      "start": "2027-12-27",
+      "end": null,
+      "weekdays": [
+        "월"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 27(월) 성탄절 대체공휴일",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "수시모집 미등록 충원 마감",
+      "kind": "ignored",
+      "start": "2027-12-31",
+      "end": null,
+      "weekdays": [
+        "금"
+      ],
+      "yearInferred": true,
+      "sourceQuote": "◉ 31(금) 수시모집 미등록 충원 마감",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "신정",
+      "kind": "holiday",
+      "start": "2028-01-01",
+      "end": null,
+      "weekdays": [
+        "토"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 1(토) 신정",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "신입학 정시모집 원서접수",
+      "kind": "ignored",
+      "start": "2028-01-03",
+      "end": "2028-01-06",
+      "weekdays": [
+        "월",
+        "목"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 3(월)~6(목) 신입학 정시모집 원서접수",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "2028-1학기 휴학신청(1차), 복학, 전과, 유급신청",
+      "kind": "ignored",
+      "start": "2028-01-17",
+      "end": "2028-01-19",
+      "weekdays": [
+        "월",
+        "수"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 17(월)~19(수) 2028-1학기 휴학신청(1차), 복학, 전과, 유급신청",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "정시모집 면접고사",
+      "kind": "ignored",
+      "start": "2028-01-20",
+      "end": null,
+      "weekdays": [
+        "목"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 20(목) 정시모집 면접고사",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "설날 연휴",
+      "kind": "holiday",
+      "start": "2028-01-26",
+      "end": "2028-01-28",
+      "weekdays": [
+        "수",
+        "금"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 26(수)~28(금) 설날 연휴",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "정시모집 실기고사",
+      "kind": "ignored",
+      "start": "2028-02-02",
+      "end": null,
+      "weekdays": [
+        "수"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 2(수) 정시모집 실기고사",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "2028-1학기 수강신청",
+      "kind": "ignored",
+      "start": "2028-02-10",
+      "end": "2028-02-14",
+      "weekdays": [
+        "목",
+        "월"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 10(목)~14(월) 2028-1학기 수강신청",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "신입학 등록금 납부",
+      "kind": "ignored",
+      "start": "2028-02-11",
+      "end": "2028-02-14",
+      "weekdays": [
+        "금",
+        "월"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 11(금)~14(월) 신입학 등록금 납부",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "2027-전기 졸업일",
+      "kind": "ignored",
+      "start": "2028-02-17",
+      "end": null,
+      "weekdays": [
+        "목"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 17(목) 2027-전기 졸업일",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "정시모집 미등록 충원 마감",
+      "kind": "ignored",
+      "start": "2028-02-21",
+      "end": null,
+      "weekdays": [
+        "월"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 21(월) 정시모집 미등록 충원 마감",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "2028-1 재학생 등록기간",
+      "kind": "ignored",
+      "start": "2028-02-21",
+      "end": "2028-02-25",
+      "weekdays": [
+        "월",
+        "금"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 21(월)~25(금) 2028-1 재학생 등록기간",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "신입생 오리엔테이션",
+      "kind": "ignored",
+      "start": "2028-02-22",
+      "end": null,
+      "weekdays": [
+        "화"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 22(화) 신입생 오리엔테이션",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "신입학 추가모집",
+      "kind": "ignored",
+      "start": "2028-02-22",
+      "end": "2028-02-29",
+      "weekdays": [
+        "화",
+        "화"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 22(화)~29(화) 신입학 추가모집",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
+    },
+    {
+      "label": "2028-1학기 휴학신청(2차)",
+      "kind": "ignored",
+      "start": "2028-02-23",
+      "end": "2028-02-29",
+      "weekdays": [
+        "수",
+        "화"
+      ],
+      "yearInferred": false,
+      "sourceQuote": "◉ 23(수)~29(화) 2028-1학기 휴학신청(2차)",
+      "sourcePage": "data/raw/calendar/2027학년도-학사력.txt",
+      "extractedBy": "rule",
+      "needsReview": false
     }
   ],
   "vacationTimetable": {
@@ -5669,8 +6634,8 @@
   "source": {
     "url": "https://lily.sunmoon.ac.kr/Page2/About/About08_04_01.aspx",
     "sourceUpdatedAt": "2026-08-20",
-    "fetchedAt": "2026-12-16T18:05:55+09:00",
-    "contentHash": "sha256:c71543ec1f75ab72007fcd4deb110206c8e9ac8f4b70d604f98669771d2b9835",
+    "fetchedAt": "2026-12-16T18:21:33+09:00",
+    "contentHash": "sha256:54647e85c892556859b7e3d296522b75a138e4eeda2edac0227f67da0d6ff11d",
     "pages": [
       {
         "routeId": "asan-ktx",
@@ -5745,25 +6710,25 @@
       "termSources": [
         "data/raw/terms/2026-2학기-방학.html"
       ],
-      "model": "deepseek-v4-flash",
-      "provider": "api",
+      "model": null,
+      "provider": "rule-only",
       "promptTemplateSha256": "sha256:56f3dc0016a06000f9590ad98aab7d3f9cc28c9c3f57efed11df275cb0aa7c06",
       "promptChars": 2024,
-      "aiStatus": "ok",
+      "aiStatus": "disabled",
       "aiError": null,
-      "calls": 3,
+      "calls": 0,
       "truncated": 0,
-      "promptTokens": 2437,
-      "completionTokens": 1054,
-      "totalTokens": 3491,
+      "promptTokens": 0,
+      "completionTokens": 0,
+      "totalTokens": 0,
       "fallbackReason": null,
       "candidates": 25,
       "ruleEntries": 11,
-      "aiDrafts": 14,
+      "aiDrafts": 0,
       "aiAccepted": 0,
-      "aiDropped": 4,
-      "aiRepairs": 1,
-      "aiConflicts": 10,
+      "aiDropped": 0,
+      "aiRepairs": 0,
+      "aiConflicts": 0,
       "needsReview": 0,
       "dedupedNotices": 1,
       "reviewReasons": [],
@@ -5807,14 +6772,14 @@
       ],
       "aiExtract": {
         "pagesSent": 0,
-        "pagesSkippedByHash": 10,
+        "pagesSkippedByHash": 0,
         "calls": 0,
         "totalTokens": 0,
-        "agreedRows": 78,
-        "rawAgreedRows": 78,
-        "disagreedRows": 70,
-        "rawDisagreedRows": 70,
-        "keyShiftRows": 70,
+        "agreedRows": 0,
+        "rawAgreedRows": 0,
+        "disagreedRows": 0,
+        "rawDisagreedRows": 0,
+        "keyShiftRows": 0,
         "nullMismatchRows": 0,
         "contradictedRows": 0,
         "rowSetMismatchRows": 0,
@@ -5827,24 +6792,25 @@
       },
       "calendar": {
         "sources": [
-          "data/raw/calendar/2026학년도-학사력.txt"
+          "data/raw/calendar/2026학년도-학사력.txt",
+          "data/raw/calendar/2027학년도-학사력.txt"
         ],
-        "events": 72,
+        "events": 139,
         "byKind": {
-          "holiday": 19,
-          "semester-start": 2,
-          "ignored": 43,
-          "observance": 2,
-          "exam": 4,
-          "vacation-start": 2
+          "holiday": 39,
+          "semester-start": 4,
+          "ignored": 80,
+          "observance": 4,
+          "exam": 8,
+          "vacation-start": 4
         },
         "ai": {
-          "status": "ok",
-          "provider": "api",
-          "model": "deepseek-v4-flash",
+          "status": "disabled",
+          "provider": "rule-only",
+          "model": null,
           "promptTemplateSha256": "sha256:dc510095040438e4a82575169d0a49f42f0aa585181bd4d81ab5c1d8aed7cafd",
-          "calls": 1,
-          "agreed": 72,
+          "calls": 0,
+          "agreed": 0,
           "adopted": [],
           "conflicts": [],
           "missing": 0,

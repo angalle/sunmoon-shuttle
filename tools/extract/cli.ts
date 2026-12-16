@@ -866,6 +866,7 @@ async function extractCalendar(args: ExtractArgs, deps: ExtractDeps): Promise<Ca
     } catch (error) {
       return { events: [], meta: null, fatal: message(error) };
     }
+    for (const reason of parsed.weekdayMismatches) deps.log(`[extract] ⚠️ 학사력 원본 요일 오기(needsReview): ${reason}`);
     const result = await classifier.classify({ sourcePage: file, events: parsed.events });
     statuses.push(result.status);
     calls += result.calls;

@@ -1,0 +1,92 @@
+# calendar.yml — 학교 학사력(방학·개강·공휴일)을 매주 한 번 받아 온다 (docs/10 §4)
+#
+# 받는 것은 연간 파일 1개(`/Download.aspx?file=/haksa/학사력.hwp`)뿐이다. 학교 robots.txt 가 막은 `/Page…`
+# (셔틀 시간표·캘린더 페이지)는 요청하지 않는다(docs/01 §8).
+#
+# 흐름: 내려받기 → txt 변환 → 내용이 같으면 끝 → 추출 시험(형식·요일·감소 검사) + 테스트 → main 커밋 → extract.yml 시작
+# 하나라도 실패하면 커밋하지 않고 이슈로 알린다. 앱은 마지막 정상 데이터로 계속 동작한다.
+name: calendar
+
+on:
+  schedule:
+    - cron: '10 9 * * 1'   # 매주 월요일 18:10 KST — 19:10 에 깨어나는 extract.yml 보다 먼저
+  workflow_dispatch: {}
+
+permissions:
+  contents: write   # data/raw/calendar 커밋
+  actions: write    # 커밋 뒤 extract.yml 시작(GITHUB_TOKEN push 는 on:push 를 깨우지 않는다)
+  issues: write     # 실패 알림
+
+concurrency:
+  group: data-publish   # extract.yml · scrape.yml 과 공유
+  cancel-in-progress: false
+
+jobs:
+  calendar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # 외부 파일을 해석하는 동안에는 push 자격 증명을 작업 폴더에 두지 않는다.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: uv 설치 (HWP 변환기 실행용)
+        run: pipx install uv==0.9.17
+
+      - name: 학사력 받기
+        id: fetch
+        run: |
+          set -euo pipefail
+          bash scripts/calendar_fetch.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(git status --porcelain -- data/raw/calendar)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff -- 'data/raw/calendar/*.txt' | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.fetch.outputs.changed == 'true'
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: 추출 시험 + 테스트 (실패하면 커밋하지 않는다)
+        if: steps.fetch.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run extract -- --ai=off --baseline data/timetable.json
+          npm run test
+          git checkout -- data/timetable.json   # 발행은 extract.yml 이 한다
+
+      - name: main 커밋 → extract.yml 시작
+        if: steps.fetch.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/raw/calendar
+          git commit -m "data(calendar): 학사력 자동 갱신"
+          gh auth setup-git
+          git push origin HEAD:main
+          gh workflow run extract.yml --repo "$GITHUB_REPOSITORY" --ref main -f reason='학사력 자동 갱신'
+
+      - name: 실패 알림 — 이슈(메일)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="⚠️ 학사력 자동 갱신 실패"
+          body="학교 학사력을 반영하지 못했습니다. 앱은 마지막 정상 데이터로 계속 동작합니다. 실행: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          gh label create calendar-failure --repo "$GITHUB_REPOSITORY" --color B60205 2>/dev/null || true
+          existing="$(gh issue list --repo "$GITHUB_REPOSITORY" --label calendar-failure --state open --json number -q '.[0].number')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label calendar-failure --assignee "$GITHUB_REPOSITORY_OWNER" --body "$body"
+          fi

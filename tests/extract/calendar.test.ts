@@ -7,7 +7,7 @@
  *  · 응답 검증: 원문에 없는 번호 · 사전에 없는 kind · 번호 중복 → 전부 버림(부분 채택 없음).
  *  · 통합: `runExtract` 가 목업 OpenAI 호환 API 로 학사력 1건을 1회 호출해 발행본에 싣는다.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -32,7 +32,8 @@ import { startMockApi } from './mock-ai-server.js';
 import type { MockApi } from './mock-ai-server.js';
 import { fakeStructurer, makeRunHarness } from './support.js';
 
-const FILE = 'data/raw/calendar/2026학년도-학사력.txt';
+// 고정 사본 — data/raw/calendar 는 학교가 일정을 고치면 자동으로 바뀐다(calendar.yml)
+const FILE = 'tests/extract/fixtures/2026학년도-학사력.txt';
 const TEXT = readFileSync(FILE, 'utf8');
 
 describe('규칙 파서 — 2026학년도 학사력 골든', () => {
@@ -86,6 +87,13 @@ describe('규칙 파서 — 실패는 조용히 넘기지 않는다', () => {
     expect(() => parseAcademicCalendar(`${head}◉ 15(수) 동계방학/계절학기 시작\n`, 'x.txt')).toThrow(/요일 불일치/);
   });
 
+  it('학기·방학과 무관한 일정의 요일 오기는 2건까지 needsReview 로 남기고, 그보다 많으면 실패', () => {
+    const typo = parseAcademicCalendar('2027학년도 학사력\n12월 / DECEMBER\n◉ 25(금) 성탄절\n◉ 27(월) 성탄절 대체공휴일\n', 'x.txt');
+    expect(typo.events.map((event) => event.needsReview)).toEqual([true, false]);
+    expect(typo.weekdayMismatches).toHaveLength(1);
+    expect(() => parseAcademicCalendar(`${head}◉ 8(월) 가\n◉ 9(월) 나\n◉ 10(월) 다\n`, 'x.txt')).toThrow(/요일 불일치/);
+  });
+
   it('형식이 낯선 줄 · 월 머리글 없는 일정 · 제목 없음 → 실패', () => {
     expect(() => parseAcademicCalendar(`${head}◉ 십오일 방학\n`, 'x.txt')).toThrow(/날짜 형식/);
     expect(() => parseAcademicCalendar(`${head}엉뚱한 줄\n`, 'x.txt')).toThrow(/형식이 아닌 줄/);
@@ -105,6 +113,8 @@ describe('규칙 파서 — 실패는 조용히 넘기지 않는다', () => {
     expect(classifyCalendarLabel('수시 실기고사')).toBe('ignored');
     expect(classifyCalendarLabel('수업일수 1/4(개강 후 19일째)')).toBe('ignored');
     expect(classifyCalendarLabel('2026 지방선거')).toBe('holiday');
+    expect(classifyCalendarLabel('노동절')).toBe('holiday');
+    expect(classifyCalendarLabel('제헌절')).toBe('holiday');
     expect(classifyCalendarLabel('참부모의 날(음3.1)')).toBe('observance');
   });
 });
@@ -213,12 +223,18 @@ afterEach(async () => {
 });
 
 describe('통합 — npm run extract 경로(목업 OpenAI 호환 API)', () => {
-  it('학사력 1건 = AI 호출 1회 · 발행본에 academicEvents + source.extraction.calendar 기록', async () => {
-    const rules = parseAcademicCalendar(TEXT, FILE).events;
+  it('학사력 파일마다 AI 호출 1회 · 발행본에 academicEvents + source.extraction.calendar 기록', async () => {
+    // 파일·일정 수는 자동 갱신으로 달라진다 → 저장소에 있는 것을 그대로 센다
+    const dir = 'data/raw/calendar';
+    const calendars = readdirSync(dir)
+      .filter((file) => file.endsWith('.txt'))
+      .map((file) => parseAcademicCalendar(readFileSync(`${dir}/${file}`, 'utf8'), `${dir}/${file}`));
+    const total = calendars.reduce((sum, item) => sum + item.events.length, 0);
     // 목업 AI: 학사일정 프롬프트에만 규칙과 같은 분류를 돌려준다(그 밖의 호출은 빈 응답)
     const server = await startMockApi((request) => {
       const prompt = String(request.body.messages?.[0]?.content ?? '');
       if (!prompt.includes('학사력(학사일정)')) return { body: { choices: [{ message: { content: '{"rules":[]}' } }] } };
+      const rules = calendars.find((item) => item.events.every((event) => prompt.includes(event.sourceQuote.slice(2))))?.events ?? [];
       const items = rules.map((event, id) => ({ id, kind: event.kind }));
       return { body: { choices: [{ message: { content: JSON.stringify({ items }) } }] } };
     });
@@ -234,7 +250,7 @@ describe('통합 — npm run extract 경로(목업 OpenAI 호환 API)', () => {
     expect(code, harness.errors.join('\n')).toBe(0);
 
     const calendarCalls = server.requests.filter((request) => String(request.body.messages?.[0]?.content ?? '').includes('학사력(학사일정)'));
-    expect(calendarCalls).toHaveLength(1);
+    expect(calendarCalls).toHaveLength(calendars.length);
 
     const out = JSON.parse(harness.written.get('tmp/t42-out.json') ?? '{}') as {
       schemaVersion: number;
@@ -242,9 +258,11 @@ describe('통합 — npm run extract 경로(목업 OpenAI 호환 API)', () => {
       source: { extraction: { calendar: { ai: { status: string; agreed: number; calls: number }; events: number } } };
     };
     expect(out.schemaVersion).toBe(3);
-    expect(out.academicEvents).toHaveLength(72);
-    expect(out.academicEvents.every((event) => !event.needsReview)).toBe(true);
-    expect(out.source.extraction.calendar).toMatchObject({ events: 72, ai: { status: 'ok', agreed: 72, calls: 1 } });
+    expect(out.academicEvents).toHaveLength(total);
+    expect(out.academicEvents.filter((event) => event.needsReview)).toHaveLength(
+      calendars.reduce((sum, item) => sum + item.weekdayMismatches.length, 0),
+    );
+    expect(out.source.extraction.calendar).toMatchObject({ events: total, ai: { status: 'ok', agreed: total, calls: calendars.length } });
   });
 });
 
