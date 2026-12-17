@@ -292,6 +292,8 @@ export const UI_TEXT = {
   tripWeekdayExcludedSuffix: '요일 운행 없음',
   /** `월·화` + `만 운행` → `월·화만 운행` (그 요일 범위에서만 운행) */
   tripDayScopeSuffix: '만 운행',
+  /** `2.5` + `까지만 운행` → `2.5까지만 운행` (그 날짜 뒤에는 목록에서 빠진다) */
+  tripLastDateSuffix: '까지만 운행',
   /** `2` + `대 운행` → `2대 운행` */
   tripVehicleCountSuffix: '대 운행',
 } as const;

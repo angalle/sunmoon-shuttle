@@ -22,6 +22,8 @@ export interface TripServiceCondition {
   readonly vehicleCount: number | null;
   /** 표기 통일본(예 `중간노선 전용`). 없으면 null — 화면 배지 문구로 쓴다. */
   readonly label: string | null;
+  /** 이 날(`YYYY-MM-DD`)까지만 운행한다(`2/5까지만 운행`). 없으면 기간 조건 없음. */
+  readonly lastDate?: string | null;
   /** 판정 근거가 된 **원문**(표기 변형 금지, 예 `금(X)`). 없으면 null. */
   readonly sourceQuote: string | null;
 }

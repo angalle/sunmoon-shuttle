@@ -329,11 +329,13 @@ function parseServiceCondition(raw: unknown): TripServiceCondition | null {
   const record = recordOrNull(raw);
   if (record === null) return null;
   const dayScopeRaw = record['dayScope'];
+  const lastDate = nullableString(record['lastDate']);
   return {
     excludedDays: weekdayCodesOf(record['excludedDays']),
     dayScope: Array.isArray(dayScopeRaw) ? weekdayCodesOf(dayScopeRaw) : null,
     vehicleCount: numberCell(record['vehicleCount']),
     label: nullableString(record['label']),
+    ...(lastDate !== null && ISO_DATE.test(lastDate) ? { lastDate } : {}),
     sourceQuote: nullableString(record['sourceQuote']),
   };
 }

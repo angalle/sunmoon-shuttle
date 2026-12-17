@@ -23,9 +23,9 @@ export const RAW_DIR = join(process.cwd(), 'tests', 'fixtures', 'raw');
 export const TERM_DIR = join(RAW_DIR, 'terms');
 export const FIXED_NOW = '2026-10-06T09:00:00+09:00';
 
-/** CLI 가 여는 `data/raw/*.html` · `data/raw/terms` 를 고정 사본으로 돌린다(학사력·방학 파일은 그대로). */
+/** CLI 가 여는 `data/raw/*.html` · `data/raw/terms`·`data/raw/vacation` 을 고정 사본으로 돌린다(학사력은 그대로). */
 export function fixturePath(path: string): string {
-  return /^data\/raw(?:$|\/terms|\/[^/]+\.html$)/.test(path) ? path.replace('data/raw', RAW_DIR) : path;
+  return /^data\/raw(?:$|\/terms|\/vacation|\/[^/]+\.html$)/.test(path) ? path.replace('data/raw', RAW_DIR) : path;
 }
 
 /** `data/raw/terms/*.html` — 노선 표가 아닌 안내 페이지(없으면 빈 배열). */

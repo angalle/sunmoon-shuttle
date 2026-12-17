@@ -946,6 +946,7 @@ function conditionBadges(trip: Trip | null, status: TripStatus | null, row: Trip
   return [
     ...excludedBadges(status.excludedDays),
     ...dayScopeBadges(status),
+    ...lastDateBadges(status.lastDate),
     ...(status.label === null ? [] : [status.label]),
   ];
 }
@@ -955,6 +956,13 @@ function excludedBadges(codes: readonly WeekdayCode[]): readonly string[] {
   if (codes.length === 0) return [];
   const days = codes.map((code) => WEEKDAY_CODE_LABEL[code]).join('·');
   return [`${days}${UI_TEXT.tripWeekdayExcludedSuffix}`];
+}
+
+/** `2027-02-05` → `2.5까지만 운행`. 조건 없으면 빈 배열. */
+function lastDateBadges(lastDate: string | null): readonly string[] {
+  if (lastDate === null) return [];
+  const [, month, date] = lastDate.split('-').map(Number);
+  return [`${String(month)}.${String(date)}${UI_TEXT.tripLastDateSuffix}`];
 }
 
 /** `월·화만 운행` + (값이 있으면) `2대 운행` — 요일 범위 조건이 있는 편만. */
@@ -1466,6 +1474,7 @@ export function timetableView(state: ScheduleState, filter: DirectionFilter = 'a
  * 사유 배지(도메인 문구) → **짧은 토큰 하나**(§9-3: 긴 사유 문구 금지).
  *  - `금요일 운행 없음` → `금 휴`   (그 요일에는 이 편이 뜨지 않는다 — 한 눈에)
  *  - `월·화만 운행`    → `월·화`
+ *  - `2.5까지만 운행`  → `2.5까지`
  *  - `2대 운행`        → `2대`      (요일 범위와 함께면 `월·화 2대`)
  *  - 그 밖(데이터에서 온 표기, 예 `중간노선 전용`)은 그대로 쓴다(지어내지 않는다).
  * 우선순위: 요일 휴무 > 요일 범위(+대수) > 대수 > 데이터 표기. 결과는 항상 1개(또는 null).

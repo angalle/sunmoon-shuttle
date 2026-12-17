@@ -315,6 +315,7 @@ describe('tripStatus — 사유 코드 계약', () => {
       'holiday-unconfirmed',
       'weekday-excluded',
       'day-scope',
+      'period-ended',
       'vacation-timetable',
       'unknown-note',
     ]);
@@ -327,5 +328,13 @@ describe('tripStatus — 사유 코드 계약', () => {
     );
     expect(status.label).toBeNull();
     expect(status.sourceQuote).toBeNull();
+  });
+});
+
+describe('마지막 운행일(lastDate)', () => {
+  const trip: Trip = { ...plainTrip(1, '12:00'), service: { excludedDays: [], dayScope: null, vehicleCount: null, label: null, lastDate: '2026-10-19', sourceQuote: '10/19까지만 운행' } };
+  it('그날까지는 운행, 다음 날부터 운행하지 않는다', () => {
+    expect(tripStatus(trip, MON)).toMatchObject({ runs: true, reason: 'normal', lastDate: '2026-10-19' });
+    expect(tripStatus(trip, TUE)).toMatchObject({ runs: false, reason: 'period-ended' });
   });
 });

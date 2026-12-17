@@ -36,7 +36,8 @@ tripStatus(trip, date) → { runs: boolean, reason: ReasonCode, label: string, s
 1) 날짜 규칙 (dateRules, start ≤ date ≤ end(없으면 start 당일))
    - no-service            → runs=false, reason=holiday-no-service
    - alternate-schedule    → runs=true,  reason=holiday-alternate, 운행 기준 버킷을 effect.timetable 로 대체
-2) 편별 요일 조건 (trip.service)
+2) 편별 조건 (trip.service)
+   - lastDate 가 지남                     → runs=false, reason=period-ended
    - excludedDays 에 date 의 요일 포함 → runs=false, reason=weekday-excluded
    - dayScope 이 있고 요일 미포함        → runs=false, reason=day-scope
    - dayScope 포함                        → runs=true,  reason=day-scope(vehicleCount 라벨)
@@ -44,7 +45,7 @@ tripStatus(trip, date) → { runs: boolean, reason: ReasonCode, label: string, s
 ```
 
 `ReasonCode`(enum, UI 문구를 코드에서 만든다 — 문자열 하드코딩 금지):
-`normal` · `holiday-no-service` · `holiday-alternate` · `weekday-excluded` · `day-scope` · `vacation-timetable` · `unknown-note`(needsReview)
+`normal` · `holiday-no-service` · `holiday-alternate` · `weekday-excluded` · `day-scope` · `period-ended` · `vacation-timetable` · `unknown-note`(needsReview)
 
 ## 3. 스키마 v3 — 변경분만 (나머지 필드는 v2 그대로)
 
@@ -145,6 +146,7 @@ tripStatus(trip, date) → { runs: boolean, reason: ReasonCode, label: string, s
 | 방학 주말·공휴일 | 운행 없음 + 다음 운행 | 운행 없음(다음 시각은 단정하지 않는다) |
 | 기간 밖 | 학기 시간표 | 학기 시간표 |
 
+- 며칠까지만 다니는 편은 `"service": { "lastDate": "2027-02-05", "sourceQuote": "2/5까지만 운행", … }` 로 적는다. 앱은 그날까지 `2.5까지` 를 붙여 보여 주고 다음 날부터 뺀다(사유 `period-ended`).
 - 셔틀 안내문(`notices`)에 그 날짜 안내가 있으면 안내문이 먼저다.
 - `routes` 에 시각이 하나라도 있으면 방학에는 **거기 적힌 노선만** 운행하는 것으로 본다 → 일부 노선만 넣지 않는다.
 

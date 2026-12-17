@@ -5,6 +5,79 @@
   "closedDayTypes": ["saturday", "sunday"],
   "closedOnHolidays": true,
   "timetableSource": "https://lily.sunmoon.ac.kr/Page2/About/About08_04_03_01_01.aspx",
-  "checkedOn": "2026-12-16",
-  "routes": []
+  "checkedOn": "2026-12-17",
+  "routes": [
+    {
+      "id": "asan-ktx",
+      "name": "아산(KTX)역",
+      "path": "아산캠퍼스 > 탕정역 > 중흥S클래스2차 > 천안아산역 > 아산캠퍼스",
+      "byDay": {
+        "weekday": {
+          "columns": ["순", "아산캠퍼스 출발", "천안아산역 출발", "아산캠퍼스 도착"],
+          "keys": ["seq", "depCampus", "depStation", "arrCampus"],
+          "trips": [
+            { "seq": 1, "depCampus": "08:05", "depStation": "08:25", "arrCampus": "08:40" },
+            { "seq": 2, "depCampus": null, "depStation": "09:00", "arrCampus": "09:15" },
+            { "seq": 3, "depCampus": "10:30", "depStation": "10:50", "arrCampus": "11:05" },
+            { "seq": 4, "depCampus": "12:20", "depStation": "12:40", "arrCampus": "12:55" },
+            { "seq": 5, "depCampus": "16:25", "depStation": "16:45", "arrCampus": "17:00" },
+            { "seq": 6, "depCampus": "18:30", "depStation": "18:50", "arrCampus": "19:05" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cheonan-station",
+      "name": "천안역",
+      "path": "아산캠퍼스 > 천안역 > 하이렉스파 건너편 > 용암마을 > 아산캠퍼스",
+      "byDay": {
+        "weekday": {
+          "columns": ["순", "아산캠퍼스 출발", "천안역 출발", "하이렉스파 건너편", "용암마을", "아산캠퍼스 도착"],
+          "keys": ["seq", "depCampus", "depStation", "viaHairexpa", "viaYongam", "arrCampus"],
+          "trips": [
+            { "seq": 1, "depCampus": "07:50", "depStation": "08:20", "viaHairexpa": "5분~10분 소요예상", "viaYongam": "5분~10분 소요예상", "arrCampus": "08:45" },
+            { "seq": 2, "depCampus": "12:20", "depStation": "12:50", "viaHairexpa": "5분~10분 소요예상", "viaYongam": "5분~10분 소요예상", "arrCampus": "13:15" },
+            { "seq": 3, "depCampus": "16:30", "depStation": "17:00", "viaHairexpa": "5분~10분 소요예상", "viaYongam": "5분~10분 소요예상", "arrCampus": "17:25" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cheonan-terminal",
+      "name": "천안터미널",
+      "path": "아산캠퍼스 > 천안터미널 > 두정동 맥도날드 > 홈마트 > 서울대정병원 > 아산캠퍼스",
+      "byDay": {
+        "weekday": {
+          "columns": ["순", "아산캠퍼스 (출발)", "터미널", "두정동 맥도날드", "홈마트", "서울대정병원", "아산캠퍼스 (도착)"],
+          "keys": ["seq", "depCampus", "depTerminal", "viaDujeong", "viaHomeMart", "viaSeoulJeong", "arrCampus"],
+          "trips": [
+            { "seq": 1, "depCampus": null, "depTerminal": "08:05", "viaDujeong": "5분~20분 소요예상", "viaHomeMart": "5분~20분 소요예상", "viaSeoulJeong": "5분~20분 소요예상", "arrCampus": "08:35" },
+            { "seq": 2, "depCampus": null, "depTerminal": "08:23", "viaDujeong": "5분~20분 소요예상", "viaHomeMart": "5분~20분 소요예상", "viaSeoulJeong": "5분~20분 소요예상", "arrCampus": "08:53", "service": { "excludedDays": [], "dayScope": null, "vehicleCount": null, "label": null, "lastDate": "2027-02-05", "sourceQuote": "2/5까지만 운행" } },
+            { "seq": 3, "depCampus": "10:30", "depTerminal": "11:00", "viaDujeong": "5분~20분 소요예상", "viaHomeMart": "5분~20분 소요예상", "viaSeoulJeong": "5분~20분 소요예상", "arrCampus": "11:30" },
+            { "seq": 4, "depCampus": "12:00", "depTerminal": "12:30", "viaDujeong": "5분~20분 소요예상", "viaHomeMart": "5분~20분 소요예상", "viaSeoulJeong": "5분~20분 소요예상", "arrCampus": "13:00", "service": { "excludedDays": [], "dayScope": null, "vehicleCount": null, "label": null, "lastDate": "2027-02-05", "sourceQuote": "2/5까지만 운행" } },
+            { "seq": 5, "depCampus": "12:25", "depTerminal": "12:55", "viaDujeong": "5분~20분 소요예상", "viaHomeMart": "5분~20분 소요예상", "viaSeoulJeong": "5분~20분 소요예상", "arrCampus": "13:25" },
+            { "seq": 6, "depCampus": "16:30", "depTerminal": "17:00", "viaDujeong": "5분~20분 소요예상", "viaHomeMart": "5분~20분 소요예상", "viaSeoulJeong": "5분~20분 소요예상", "arrCampus": "17:30" },
+            { "seq": 7, "depCampus": "17:30", "depTerminal": "18:00", "viaDujeong": "5분~20분 소요예상", "viaHomeMart": "5분~20분 소요예상", "viaSeoulJeong": "5분~20분 소요예상", "arrCampus": "18:30", "service": { "excludedDays": [], "dayScope": null, "vehicleCount": null, "label": null, "lastDate": "2027-02-05", "sourceQuote": "2/5까지만 운행" } },
+            { "seq": 8, "depCampus": "18:30", "depTerminal": "19:00", "viaDujeong": "5분~20분 소요예상", "viaHomeMart": "5분~20분 소요예상", "viaSeoulJeong": "5분~20분 소요예상", "arrCampus": "19:30" }
+          ]
+        }
+      }
+    },
+    {
+      "id": "onyang",
+      "name": "온양역/터미널",
+      "path": "아산캠퍼스 > 주은아파트 버스정류장 > 온양온천역 > 아산터미널 > 권곡초 > 아산캠퍼스",
+      "byDay": {
+        "weekday": {
+          "columns": ["순", "아산캠퍼스 (출발)", "주은아파트 버스정류장", "온양온천역", "아산터미널", "권곡초", "아산캠퍼스 (도착)"],
+          "keys": ["seq", "depCampus", "viaJueun", "viaOnyangStation", "viaAsanTerminal", "viaGweongok", "arrCampus"],
+          "trips": [
+            { "seq": 1, "depCampus": null, "viaJueun": "08:00", "viaOnyangStation": "08:10", "viaAsanTerminal": "08:15", "viaGweongok": "3분예상", "arrCampus": "08:40" },
+            { "seq": 2, "depCampus": "12:25", "viaJueun": "12:50", "viaOnyangStation": "13:00", "viaAsanTerminal": "13:05", "viaGweongok": "3분예상", "arrCampus": "13:30" },
+            { "seq": 3, "depCampus": "16:30", "viaJueun": "16:55", "viaOnyangStation": "17:05", "viaAsanTerminal": "17:10", "viaGweongok": "3분예상", "arrCampus": "17:30" }
+          ]
+        }
+      }
+    }
+  ]
 }

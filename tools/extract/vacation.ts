@@ -3,7 +3,7 @@
  *
  * 학기 표(`routes`)는 건드리지 않는다. 옛 앱은 이 키를 무시하고, 새 앱은 날짜로 골라 쓴다.
  * 파일이 여러 개면 **시작일이 가장 늦은 것 하나**만 싣는다. 형식이 틀리면 발행을 멈춘다(조용한 손상 금지).
- * 학교 페이지를 가져오는 코드는 없다(robots `Disallow: /Page`).
+ * 학교가 방학 시간표를 그림으로 올려 자동으로 읽지 못한다 → 사람이 그림을 보고 이 파일에 옮긴다.
  */
 import { DAY_TYPES } from '../scraper/types.js';
 import type { DayTable, DayType } from '../scraper/types.js';
@@ -32,6 +32,8 @@ export interface VacationTimetableData {
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** 시각이 들어가는 열 — 값이 있으면 `HH:MM` 이어야 한다 */
 const TIME_KEYS: readonly string[] = ['depCampus', 'depStation', 'depTerminal', 'arrCampus'];
+/** 중간 정류장 열(`via…`)은 `경유` 같은 글도 오지만, 시각처럼 생겼으면 `HH:MM` 이어야 한다 */
+const TIME_LIKE = /^\d+:\d+$/;
 
 type Json = Readonly<Record<string, unknown>>;
 
@@ -59,7 +61,17 @@ function stringList(value: unknown, where: string): string[] {
   return [...(value as string[])];
 }
 
-function dayTable(value: unknown, where: string): DayTable {
+/** 편별 조건 — 방학 표에서는 "며칠까지만 운행"(`lastDate`)만 쓴다. 모양은 학기 표의 `trip.service` 와 같다. */
+function tripService(value: unknown, where: string, period: { readonly start: string; readonly end: string }): void {
+  const service = record(value, where);
+  const allowed = ['excludedDays', 'dayScope', 'vehicleCount', 'label', 'lastDate', 'sourceQuote'];
+  for (const key of Object.keys(service)) if (!allowed.includes(key)) throw new Error(`${where}.${key}: 모르는 조건입니다`);
+  const lastDate = isoDate(service['lastDate'], `${where}.lastDate`);
+  if (lastDate < period.start || lastDate > period.end) throw new Error(`${where}.lastDate: 방학 기간 밖입니다 — ${lastDate}`);
+  text(service['sourceQuote'], `${where}.sourceQuote`);
+}
+
+function dayTable(value: unknown, where: string, period: { readonly start: string; readonly end: string }): DayTable {
   const table = record(value, where);
   const columns = stringList(table['columns'], `${where}.columns`);
   const keys = stringList(table['keys'], `${where}.keys`);
@@ -73,7 +85,14 @@ function dayTable(value: unknown, where: string): DayTable {
     const seq = row['seq'];
     if (typeof seq !== 'number' || seen.has(seq)) throw new Error(`${at}.seq: 순번이 없거나 겹칩니다`);
     seen.add(seq);
-    for (const key of Object.keys(row)) if (!keys.includes(key)) throw new Error(`${at}.${key}: keys 에 없는 열입니다`);
+    for (const [key, cell] of Object.entries(row)) {
+      if (key === 'service') {
+        tripService(cell, `${at}.service`, period);
+        continue;
+      }
+      if (!keys.includes(key)) throw new Error(`${at}.${key}: keys 에 없는 열입니다`);
+      if (typeof cell === 'string' && TIME_LIKE.test(cell) && !TIME.test(cell)) throw new Error(`${at}.${key}: HH:MM 이 아닙니다`);
+    }
     for (const key of TIME_KEYS) {
       const cell = row[key] ?? null;
       if (cell !== null && (typeof cell !== 'string' || !TIME.test(cell))) throw new Error(`${at}.${key}: HH:MM 이 아닙니다`);
@@ -103,7 +122,7 @@ export function parseVacationFile(content: string): VacationTimetableData {
     ids.add(id);
     const days = Object.entries(record(route['byDay'], `${where}.byDay`)).map(([day, table]) => {
       if (!(DAY_TYPES as readonly string[]).includes(day)) throw new Error(`${where}.byDay: 모르는 요일 ${day}`);
-      return [day, dayTable(table, `${where}.byDay.${day}`)] as const;
+      return [day, dayTable(table, `${where}.byDay.${day}`, { start, end })] as const;
     });
     if (days.length === 0) throw new Error(`${where}.byDay: 시간표가 없습니다`);
     return {

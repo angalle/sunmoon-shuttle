@@ -5,7 +5,7 @@
  * tripStatus(trip, date) → { runs, reason, label, sourceQuote }
  *
  * 1) 날짜 규칙(dateRules)  no-service → 운행 없음 / alternate-schedule → 대체 시간표로 운행
- * 2) 편별 요일 조건(trip.service)  excludedDays → 제외 / dayScope → 범위 밖 제외
+ * 2) 편별 조건(trip.service)  lastDate 지남 → 제외 / excludedDays → 제외 / dayScope → 범위 밖 제외
  * 3) 기본(byDay 버킷에 실린 회차) → 운행
  * ```
  *
@@ -29,6 +29,7 @@ export type TripReasonCode =
   | 'holiday-unconfirmed'
   | 'weekday-excluded'
   | 'day-scope'
+  | 'period-ended'
   | 'vacation-timetable'
   | 'unknown-note';
 
@@ -39,6 +40,7 @@ export const TRIP_REASON_CODES: readonly TripReasonCode[] = [
   'holiday-unconfirmed',
   'weekday-excluded',
   'day-scope',
+  'period-ended',
   'vacation-timetable',
   'unknown-note',
 ];
@@ -149,6 +151,8 @@ export interface TripStatus {
   readonly excludedDays: readonly WeekdayCode[];
   /** 이 요일 범위에서만 운행(`월~화` → `["mon","tue"]`). 조건 없으면 null */
   readonly dayScope: readonly WeekdayCode[] | null;
+  /** 이 날까지만 운행(`YYYY-MM-DD`). 조건 없으면 null */
+  readonly lastDate: string | null;
   /** 운행 대수 안내(`2대 운행` → `2`). 없으면 null */
   readonly vehicleCount: number | null;
   /** 미해석 표기 원문(내부 플래그 — 화면 미노출) */
@@ -182,6 +186,7 @@ export function tripStatus(trip: Trip, day: KstDay, context: TripStatusContext =
     sourceQuote: service?.sourceQuote ?? null,
     excludedDays: service?.excludedDays ?? [],
     dayScope: service?.dayScope ?? null,
+    lastDate: service?.lastDate ?? null,
     vehicleCount: service?.vehicleCount ?? null,
     unknownNote: trip.unknownNote ?? null,
     alternateDayType: null,
@@ -214,6 +219,9 @@ export function tripStatus(trip: Trip, day: KstDay, context: TripStatusContext =
 
   /* ② 편별 요일 조건 — 구조화된 필드가 있는 행(v3) */
   if (service !== null) {
+    if (base.lastDate !== null && date > base.lastDate) {
+      return { ...base, runs: false, reason: 'period-ended' };
+    }
     if (code !== null && service.excludedDays.includes(code)) {
       return { ...base, runs: false, reason: 'weekday-excluded' };
     }

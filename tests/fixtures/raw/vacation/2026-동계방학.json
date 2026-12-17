@@ -1,0 +1,10 @@
+{
+  "label": "2026 동계방학",
+  "start": "2026-12-15",
+  "end": "2027-02-26",
+  "closedDayTypes": ["saturday", "sunday"],
+  "closedOnHolidays": true,
+  "timetableSource": "https://lily.sunmoon.ac.kr/Page2/About/About08_04_03_01_01.aspx",
+  "checkedOn": "2026-12-16",
+  "routes": []
+}
