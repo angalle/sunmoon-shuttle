@@ -4377,23 +4377,6 @@
       "needsReview": false
     },
     {
-      "sourceQuote": "*소요시간: 등교시 아산역>캠퍼스 15분 소요 / 하교시 캠퍼스>탕정역 경유>아산역 20분 소요",
-      "sourcePage": "data/raw/2026-2학기-asan-ktx-평일.html",
-      "extractedBy": "ai",
-      "confidence": 0.6,
-      "kind": "route-change",
-      "start": null,
-      "end": null,
-      "yearInferred": false,
-      "scope": [],
-      "effect": {
-        "via": "탕정역",
-        "statement": "*소요시간: 등교시 아산역>캠퍼스 15분 소요 / 하교시 캠퍼스>탕정역 경유>아산역 20분 소요"
-      },
-      "note": "하교시 탕정역 경유 경로 안내",
-      "needsReview": false
-    },
-    {
       "kind": "stop-time-window",
       "start": null,
       "end": null,
@@ -6943,8 +6926,8 @@
   "source": {
     "url": "https://lily.sunmoon.ac.kr/Page2/About/About08_04_01.aspx",
     "sourceUpdatedAt": "2026-08-20",
-    "fetchedAt": "2026-12-17T11:26:51+09:00",
-    "contentHash": "sha256:049ed8420f492b6c18f20cb51df0be16adc8179e76b8b4f62a191f2051fd739d",
+    "fetchedAt": "2026-12-18T01:28:41+09:00",
+    "contentHash": "sha256:d639e050fb833429a49a2f940f9e8907310ff07883239232fa1b59e769e4cdc9",
     "pages": [
       {
         "routeId": "asan-ktx",
@@ -7028,13 +7011,13 @@
       "calls": 2,
       "truncated": 0,
       "promptTokens": 1450,
-      "completionTokens": 1219,
-      "totalTokens": 2669,
+      "completionTokens": 1142,
+      "totalTokens": 2592,
       "fallbackReason": null,
       "candidates": 25,
       "ruleEntries": 11,
-      "aiDrafts": 16,
-      "aiAccepted": 1,
+      "aiDrafts": 15,
+      "aiAccepted": 0,
       "aiDropped": 5,
       "aiRepairs": 1,
       "aiConflicts": 10,
@@ -7046,7 +7029,7 @@
           "gap": 1,
           "name": "시점 조건부 운행 변경",
           "where": "dateRules[kind=route-change]",
-          "count": 3
+          "count": 2
         },
         {
           "gap": 2,
