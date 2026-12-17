@@ -14,7 +14,7 @@ import {
 import type { ScheduleState } from '../../../../src/adapters/in/web/features/schedule/store/scheduleStore';
 
 type Json = Record<string, unknown>;
-const RAW = JSON.parse(readFileSync(new URL('../../../../data/timetable.json', import.meta.url), 'utf8')) as Json;
+const RAW = JSON.parse(readFileSync(new URL('../../../fixtures/timetable.json', import.meta.url), 'utf8')) as Json;
 
 const KEYS = ['seq', 'depCampus', 'depStation', 'arrCampus'];
 const FAKE_ROUTES = [

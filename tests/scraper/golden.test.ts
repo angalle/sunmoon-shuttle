@@ -20,7 +20,7 @@ import { findRoute, parseSnapshotFileName } from '../../tools/scraper/routeMeta.
 import { parseSnapshot } from '../../tools/scraper/parse.js';
 import type { Snapshot } from '../../tools/scraper/types.js';
 
-const RAW_DIR = join(process.cwd(), 'data', 'raw');
+const RAW_DIR = join(process.cwd(), 'tests', 'fixtures', 'raw');
 
 function load(fileName: string): Snapshot {
   const ref = parseSnapshotFileName(join(RAW_DIR, fileName));

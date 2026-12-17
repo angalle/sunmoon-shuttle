@@ -24,7 +24,7 @@ import { pageText as pageTextOf } from '../../tools/extract/text.js';
 import type { AiTablePageDraft } from '../../tools/extract/types.js';
 import { findRoute, parseSnapshotFileName } from '../../tools/scraper/routeMeta.js';
 
-const RAW_DIR = join(process.cwd(), 'data', 'raw');
+const RAW_DIR = join(process.cwd(), 'tests', 'fixtures', 'raw');
 
 function rawFiles(): string[] {
   return readdirSync(RAW_DIR)

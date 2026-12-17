@@ -19,7 +19,7 @@ import { runScrape } from '../../tools/scraper/cli.js';
 import type { CliDeps } from '../../tools/scraper/cli.js';
 import type { Timetable } from '../../tools/scraper/types.js';
 
-const RAW_DIR = join(process.cwd(), 'data', 'raw');
+const RAW_DIR = join(process.cwd(), 'tests', 'fixtures', 'raw');
 const FILES = [
   '2026-2학기-asan-ktx-평일.html',
   '2026-2학기-asan-ktx-토요일.html',

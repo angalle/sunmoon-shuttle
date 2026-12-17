@@ -21,7 +21,7 @@ import {
 } from '../../../../src/adapters/in/web/features/schedule/store/selectors';
 import type { ScheduleState } from '../../../../src/adapters/in/web/features/schedule/store/scheduleStore';
 
-const RAW = JSON.parse(readFileSync(new URL('../../../../data/timetable.json', import.meta.url), 'utf8')) as unknown;
+const RAW = JSON.parse(readFileSync(new URL('../../../fixtures/timetable.json', import.meta.url), 'utf8')) as unknown;
 const REAL = parseTimetable(RAW);
 /** 방학 시간표 칸(docs/06 §3-2)이 없던 발행물 — 예전 판정이 그대로인지 본다. */
 const WITHOUT_VACATION = parseTimetable({ ...(RAW as Record<string, unknown>), vacationTimetable: undefined });

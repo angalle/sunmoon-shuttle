@@ -16,6 +16,7 @@
     "test:watch": "vitest",
     "verify:offline": "node scripts/offline_smoke.mjs",
     "scrape": "tsx tools/scraper/index.ts",
+    "fetch:timetable": "tsx tools/scraper/fetchPages.ts",
     "extract": "tsx tools/extract/index.ts",
     "lint:boundary": "bash scripts/boundary.sh",
     "cap:sync": "cap sync android",

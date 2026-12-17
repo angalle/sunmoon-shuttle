@@ -122,12 +122,12 @@ const result = nextDepartures({
 - 시각은 호스트 TZ 와 무관하게 **KST(+09:00) 고정**으로 계산한다(`src/domain/rules/kst.ts`).
 - 경계 케이스 12종(자정·요일 전환·운행 없는 날·`금(X)`·`Χ`·빈 스케줄 …)은 `tests/domain/nextDeparture.test.ts`.
 
-## 원본 스냅샷 반입 (사람이 저장)
-원본 사이트는 `robots.txt` 가 `Disallow: /Page` 라 **자동 수집하지 않는다**. 사람이 브라우저로 저장해 커밋한다.
+## 원본 스냅샷
+셔틀 시간표는 `timetable.yml` 이 매일, 학사력은 `calendar.yml` 이 매주 받아 온다(`docs/14-data-pipeline.md`).
 
 | 폴더 | 내용 | 절차 |
 |---|---|---|
-| `data/raw/*.html` | 셔틀 시간표(노선 × 요일) | 기존 방식 — 파일명 `<학기>-<노선>-<요일>.html` |
+| `data/raw/*.html` | 셔틀 시간표(노선 × 요일) | 매일 자동(`timetable.yml`) — 파일명 `<학기>-<노선>-<요일>.html` |
 | `data/raw/terms/*.html` | 방학 시간표 페이지 | 기존 방식 |
 | `data/raw/calendar/<N>학년도-학사력.txt` | **학사력(1년치 학사일정)** — 매주 자동 갱신(`calendar.yml`) | [`data/raw/calendar/README.md`](data/raw/calendar/README.md) (`docs/10`) |
 

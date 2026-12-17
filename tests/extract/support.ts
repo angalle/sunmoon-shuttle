@@ -17,10 +17,16 @@ import { buildEnrichedTimetable } from '../../tools/extract/enrich.js';
 import type { ExtractDeps } from '../../tools/extract/cli.js';
 import type { EnrichedTimetableBody, RuleStructures, SnapshotSource, TermSource } from '../../tools/extract/types.js';
 
-export const RAW_DIR = join(process.cwd(), 'data', 'raw');
+// 고정 사본 — data/raw 는 학교가 시간표를 바꾸면 자동으로 바뀐다(timetable.yml)
+export const RAW_DIR = join(process.cwd(), 'tests', 'fixtures', 'raw');
 /** 기간 스냅샷(방학 시간표 등) — CLI 기본값(`data/raw/terms`)과 같은 위치 */
 export const TERM_DIR = join(RAW_DIR, 'terms');
 export const FIXED_NOW = '2026-10-06T09:00:00+09:00';
+
+/** CLI 가 여는 `data/raw/*.html` · `data/raw/terms` 를 고정 사본으로 돌린다(학사력·방학 파일은 그대로). */
+export function fixturePath(path: string): string {
+  return /^data\/raw(?:$|\/terms|\/[^/]+\.html$)/.test(path) ? path.replace('data/raw', RAW_DIR) : path;
+}
 
 /** `data/raw/terms/*.html` — 노선 표가 아닌 안내 페이지(없으면 빈 배열). */
 export function loadTermSources(): TermSource[] {
@@ -131,8 +137,8 @@ export function makeRunHarness(
     logs,
     errors,
     deps: {
-      listFiles: (dir) => readdirSync(dir),
-      readTextFile: (path) => files?.get(path) ?? readFileSync(path, 'utf8'),
+      listFiles: (dir) => readdirSync(fixturePath(dir)),
+      readTextFile: (path) => files?.get(path) ?? readFileSync(fixturePath(path), 'utf8'),
       writeTextFile: (path, text) => {
         written.set(path, text);
         files?.set(path, text);

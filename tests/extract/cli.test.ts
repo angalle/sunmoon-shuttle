@@ -17,7 +17,7 @@ import {
   parseAiDrafts,
   promptTemplateSha256,
 } from '../../tools/extract/ai.js';
-import { fakeStructurer, loadFixture } from './support.js';
+import { fakeStructurer, fixturePath, loadFixture } from './support.js';
 
 const FIXED_NOW = '2026-10-06T09:00:00+09:00';
 
@@ -33,8 +33,8 @@ function harness(aiStatus: 'ok' | 'unavailable' = 'ok', drafts: readonly unknown
   const logs: string[] = [];
   const errors: string[] = [];
   const deps: ExtractDeps = {
-    listFiles: (dir) => readdirSync(dir),
-    readTextFile: (path) => readFileSync(path, 'utf8'),
+    listFiles: (dir) => readdirSync(fixturePath(dir)),
+    readTextFile: (path) => readFileSync(fixturePath(path), 'utf8'),
     writeTextFile: (path, text) => written.set(path, text),
     nowIso: () => FIXED_NOW,
     nowMs: () => 1_000,

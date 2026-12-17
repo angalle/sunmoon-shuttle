@@ -1,5 +1,7 @@
 # scrape.yml — 원본 스냅샷 반입 파이프라인 (T3 · infraprojectcreator)
 #
+# ※ 2026-12-17 부터 시간표 자동 수집은 timetable.yml 이 맡는다(docs/14 §3). 이 파일은 수동 반입용으로 남겨 둔다.
+#
 # ⚠️ schedule:(cron) 을 절대 넣지 않는다 — 의도적이다.
 #    lily.sunmoon.ac.kr/robots.txt 의 `Disallow: /Page` 는 접두사 규칙이라 `/Page2/…`(우리 시간표 URL 전부)를
 #    포함해 차단한다(실측, docs/01-architecture.md §8). 자동 크롤은 학교 허락 전 금지(결정 D5·D7).

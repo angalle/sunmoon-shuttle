@@ -7,7 +7,7 @@
 ```
 [학교 사이트]
   학사력.hwp ──(calendar.yml · 매주 월 18:10 자동)──▶ data/raw/calendar/*.txt ─┐
-  셔틀 시간표 페이지 ──(자동 수집 없음 · 사람이 저장)──▶ data/raw/*.html ────────┤
+  셔틀 시간표 페이지 ──(timetable.yml · 매일 18:40 자동)──▶ data/raw/*.html ─────┤
   방학 기간·쉬는 날 ──(사람이 확인해 적음)──▶ data/raw/vacation/*.json ─────────┤
                                                                               ▼
         extract.yml (매일 저녁 예약(실제 시작은 늦을 수 있음) · 개강·방학 시작 ±3일에만 추출 · data/raw push 때도 실행)
@@ -15,9 +15,8 @@
                           data/timetable.json ──▶ deploy.yml ──▶ 웹 + 설치된 앱(다음 실행부터)
 ```
 
-- **배치는 있다. 하지만 `extract.yml` 은 학교에 접속하지 않는다.** 저장소의 `data/raw` 를 다시 읽을 뿐이라, 학교가 시간표를 바꿔도 새 원본이 들어오기 전에는 앱이 바뀌지 않는다. "배치 반영" 커밋이 있다고 새로 긁어온 것이 아니다.
-- **학교에서 자동으로 받는 것은 학사력 파일 하나뿐이다**(`scripts/calendar_fetch.sh`). 방학 시작·개강·공휴일·시험 날짜가 여기서 나온다.
-- **시간표 페이지(`/Page2/…`)는 프로그램으로 긁지 않는다.** 학교 `robots.txt` 가 `Disallow: /Page` 로 막았다. 학교 허락을 받으면 바꾼다(`docs/01 §8`).
+- **학교에 접속하는 배치는 둘이다**: `timetable.yml`(매일, 셔틀 시간표 페이지 11개 · `tools/scraper/fetchPages.ts`)과 `calendar.yml`(매주, 학사력 파일 1개 · `scripts/calendar_fetch.sh`). `extract.yml` 은 접속하지 않고 저장된 `data/raw` 를 다시 읽는다.
+- 시간표 페이지는 학교 `robots.txt` 의 `Disallow: /Page` 대상이다. 2026-12-17 에 허락을 요청했고, 사용자 결정으로 하루 1회 돌린다. **학교가 거절하거나 중단을 요청하면 바로 끈다**: `gh workflow disable timetable.yml`
 - 학기·방학은 앱이 **날짜로** 고른다(`src/domain/rules/vacation.ts`). 방학 버스 시각은 아직 없어서 방학 평일에는 학기 시간표와 경고가 나온다.
 - 마지막 원본 시각은 `git log -- data/raw` 로 확인한다.
 

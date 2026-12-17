@@ -19,7 +19,7 @@ import { parseSnapshotFileName } from '../../tools/scraper/routeMeta.js';
 import { startMockApi } from './mock-ai-server.js';
 
 const port = Number(process.argv[2] ?? '8791');
-const rawDir = join(process.cwd(), 'data', 'raw');
+const rawDir = join(process.cwd(), 'tests', 'fixtures', 'raw');
 const files = readdirSync(rawDir)
   .filter((file) => file.endsWith('.html'))
   .sort();

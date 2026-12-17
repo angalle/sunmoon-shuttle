@@ -14,7 +14,7 @@ import { DAY_TYPES } from '../../../../src/domain/entities/DayType';
 import { nextDepartures } from '../../../../src/domain/rules/nextDeparture';
 
 const RAW = JSON.parse(
-  readFileSync(new URL('../../../../data/timetable.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../../../fixtures/timetable.json', import.meta.url), 'utf8'),
 ) as unknown;
 
 const model = parseTimetable(RAW);

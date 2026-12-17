@@ -7,7 +7,7 @@
 ```
  학교 사이트
    ├─ 학사력.hwp ───── calendar.yml (매주, 자동) ───▶ data/raw/calendar/*.txt ─┐
-   ├─ 시간표 페이지 ── 사람이 브라우저로 저장 ─────▶ data/raw/*.html ──────────┤
+   ├─ 시간표 페이지 ── timetable.yml (매일, 자동) ──▶ data/raw/*.html ──────────┤
    └─ 방학 안내 ────── 사람이 확인해 적음 ─────────▶ data/raw/vacation/*.json ─┤
                                                                               ▼
                                     extract.yml (매일 깨어남 · 전환 주간에만 추출)
@@ -22,6 +22,7 @@
 | 파일 | 언제 | 하는 일 | 학교에 접속? |
 |---|---|---|---|
 | `calendar.yml` | 매주 월 18:10 예약 · 수동 | 학사력을 받아 일정이 바뀌었으면 커밋하고 `extract.yml` 시작 | **예** — 학사력 파일 1개 |
+| `timetable.yml` | **매일 18:40 예약** · 수동 | 시간표 페이지 11개를 받아 시간표가 바뀌었으면 커밋하고 `extract.yml` 시작 | **예** — 페이지 11개 |
 | `extract.yml` | **매일 19:10 예약** · `data/raw` push · 수동 | `data/raw` 를 읽어 `data/timetable.json` 을 다시 만든다 | 아니요 |
 | `scrape.yml` | 수동만 | 옛 반입 경로. 마지막 실행 2026-10-05 | 아니요 |
 | `deploy.yml` | `main` push · 데이터 커밋 뒤 | 테스트 → 웹과 앱 화면 배포 | 아니요 |
@@ -42,19 +43,26 @@ GitHub 는 예약 시각을 지키지 않는다. 2026-11-09~12-16 의 `extract` 
 |---|---|---|---|
 | 방학 시작·개강·공휴일·시험 날짜 | **자동**(매주) | 학사력 | 2026-12-16 |
 | 오늘이 방학인지 학기인지 | **자동** | 앱이 날짜로 판정(`src/domain/rules/vacation.ts`) | — |
-| 학기 버스 시각 | 아님 | `data/raw/*.html` | 2026-10-05 |
+| 학기 버스 시각 | **자동**(매일) | `data/raw/*.html` | 2026-10-05 (12-17 확인: 학교 페이지와 같음) |
 | 방학 버스 시각 | 없음 | `data/raw/vacation/*.json` 의 `routes` 가 비어 있음 | — |
 | 방학 셔틀 기간·주말 운행 없음 | 아님 | `data/raw/vacation/2026-동계방학.json` | 2026-12-16 |
 
 ### 자주 하는 오해
-**"배치가 매일 도니까 새 시간표도 알아서 들어온다" → 아니다.** 배치는 저장된 파일을 다시 읽을 뿐이다. "배치 v2 반영" 커밋도 처리 시각이나 AI 사용량만 바뀐 경우가 있다. 새 시각이 들어왔는지는 원본으로 확인한다.
+**학교에서 새 시간표를 가져오는 것은 `timetable.yml` 이다.** `extract.yml` 은 저장된 파일을 다시 읽을 뿐이다. "배치 v2 반영" 커밋도 처리 시각이나 AI 사용량만 바뀐 경우가 있다. 새 시각이 들어왔는지는 원본으로 확인한다.
 
 ```bash
 git log -3 --format='%ad %s' --date=short -- 'data/raw/*.html'
 ```
 
-### 왜 시간표 페이지는 자동이 아닌가
-학교 `robots.txt` 가 `Disallow: /Page` 로 시간표 페이지(`/Page2/…`)의 자동 수집을 막는다(`docs/01 §8`, 2026-12-16 재확인). 학사력 주소(`/Download.aspx`)는 막지 않는다. 학교가 허락하면 `calendar.yml` 과 같은 방식으로 시간표도 받을 수 있다.
+### 시간표 자동 수집 (2026-12-17 사용자 결정)
+- 학교 `robots.txt` 는 `Disallow: /Page` 로 시간표 페이지(`/Page2/…`)의 자동 수집을 원하지 않는다고 적어 두었다. 사용자가 12-17 에 학생지원팀에 허락을 요청했고(메일에는 주 1회로 적음), 답을 기다리는 동안 **매일 1회** 돌리기로 정했다.
+- **학교가 거절하거나 중단을 요청하면 바로 끈다**: `gh workflow disable timetable.yml`
+- 노선 페이지 11개를 2초 간격으로 한 번씩 받는다(`tools/scraper/fetchPages.ts`). 전부 정상일 때만 저장한다.
+- 새 학기 페이지가 들어오면 지난 학기 파일은 지운다. 기록은 git 에 남는다.
+- 편 수가 10% 이상 달라지면 잘못 읽었을 수 있어 멈추고 알린다(`driftGate.ts`). 맞는 변경이면 로컬에서 `npm run extract -- --force-publish` 로 확인 후 발행한다.
+- 2026-10-05 의 첫 원본도 프로그램으로 한 번 받은 것이다(`data/raw/README.md` 요청 내역).
+- 방학 시간표는 그림 파일로 올라와 이 방식으로 읽지 못한다.
+- 테스트는 `tests/fixtures/raw` 의 고정 사본을 쓴다. `data/raw` 가 바뀌어도 깨지지 않는다.
 
 ## 4. 앱에 보이는 결과 (2026-12-16 데이터로 확인)
 
@@ -64,12 +72,12 @@ git log -3 --format='%ad %s' --date=short -- 'data/raw/*.html'
 | 방학 토·일·공휴일 | 운행 없음 |
 | 2/27 이후 | 지난 학기 시간표 + "새 학기 시간표가 아직 반영되지 않았을 수 있어요" |
 
-마지막 줄은 2027-1학기 시간표 원본이 들어와야 없어진다.
+마지막 줄은 학교가 2027-1학기 시간표를 올리면 `timetable.yml` 이 받아 와서 없어진다.
 
 ## 5. 실패하면
 
 - 검사나 테스트가 실패하면 커밋하지 않는다. 앱은 마지막 정상 데이터로 계속 동작한다.
-- GitHub 이슈가 만들어지고 메일이 간다: `batch-failure`(extract), `calendar-failure`(calendar).
+- GitHub 이슈가 만들어지고 메일이 간다: `batch-failure`(extract), `calendar-failure`(calendar), `timetable-failure`(timetable).
 - 학사력의 요일 오기는 2건까지 "확인 필요"로 표시하고 진행한다. 개강·방학 날짜가 어긋나면 멈춘다.
 
 ## 6. 확인 명령
@@ -77,5 +85,6 @@ git log -3 --format='%ad %s' --date=short -- 'data/raw/*.html'
 ```bash
 gh run list --workflow extract.yml --limit 10
 gh run list --workflow calendar.yml --limit 5
+gh workflow run timetable.yml     # 시간표 지금 확인
 gh workflow run calendar.yml      # 학사력 지금 받기
 ```

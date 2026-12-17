@@ -1,0 +1,89 @@
+# timetable.yml — 학교 셔틀 시간표 페이지를 매일 한 번 받아 온다 (docs/14 §3)
+#
+# 이 경로는 학교 robots.txt 의 `Disallow: /Page` 대상이다. 2026-12-17 학교에 허락을 요청했고, 하루 1회만 확인한다
+# (사용자 결정). 학교가 거절하거나 중단을 요청하면 바로 끈다:
+#   gh workflow disable timetable.yml
+#
+# 흐름: 페이지 11개 받기(2초 간격) → 시간표가 같으면 끝 → 추출 시험 + 테스트 → main 커밋 → extract.yml 시작
+# 하나라도 실패하면 커밋하지 않고 이슈로 알린다. 앱은 마지막 정상 데이터로 계속 동작한다.
+name: timetable
+
+on:
+  schedule:
+    - cron: '40 9 * * *'   # 매일 18:40 KST — 19:10 에 깨어나는 extract.yml 보다 먼저
+  workflow_dispatch: {}
+
+permissions:
+  contents: write   # data/raw 커밋
+  actions: write    # 커밋 뒤 extract.yml 시작(GITHUB_TOKEN push 는 on:push 를 깨우지 않는다)
+  issues: write     # 실패 알림
+
+concurrency:
+  group: data-publish   # extract.yml · scrape.yml 과 공유
+  cancel-in-progress: false
+
+jobs:
+  timetable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # 외부 파일을 해석하는 동안에는 push 자격 증명을 작업 폴더에 두지 않는다.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+
+      - run: npm ci
+
+      - name: 시간표 받기
+        id: fetch
+        run: |
+          set -euo pipefail
+          npm run -s fetch:timetable | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(git status --porcelain -- data/raw)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 추출 시험 + 테스트 (실패하면 커밋하지 않는다)
+        if: steps.fetch.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          npm run extract -- --ai=off --baseline data/timetable.json
+          npm run test
+          git checkout -- data/timetable.json   # 발행은 extract.yml 이 한다
+
+      - name: main 커밋 → extract.yml 시작
+        if: steps.fetch.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data/raw
+          git commit -m "data(timetable): 학교 시간표 자동 갱신"
+          gh auth setup-git
+          git push origin HEAD:main
+          gh workflow run extract.yml --repo "$GITHUB_REPOSITORY" --ref main -f reason='학교 시간표 자동 갱신'
+
+      - name: 실패 알림 — 이슈(메일)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="⚠️ 시간표 자동 수집 실패"
+          body="학교 시간표를 반영하지 못했습니다. 앱은 마지막 정상 데이터로 계속 동작합니다. 실행: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          gh label create timetable-failure --repo "$GITHUB_REPOSITORY" --color B60205 2>/dev/null || true
+          existing="$(gh issue list --repo "$GITHUB_REPOSITORY" --label timetable-failure --state open --json number -q '.[0].number')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label timetable-failure --assignee "$GITHUB_REPOSITORY_OWNER" --body "$body"
+          fi

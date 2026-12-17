@@ -33,7 +33,7 @@ import type { ExtractDeps } from '../../tools/extract/cli.js';
 import { completionBody, startMockApi } from './mock-ai-server.js';
 import type { MockApi, MockApiHandler } from './mock-ai-server.js';
 import { faithfulDraftFromPrompt, hallucinatedDraftFromPrompt, tableAwareHandler } from './tableFixtures.js';
-import { FIXED_NOW, loadFixture, makeRunHarness } from './support.js';
+import { FIXED_NOW, fixturePath, loadFixture, makeRunHarness } from './support.js';
 
 const OUT = 'tmp/t34-out.json';
 const LOG = 'tmp/t34-run.json';
@@ -83,7 +83,7 @@ interface Artifact {
 }
 
 function published(): Record<string, unknown> {
-  return JSON.parse(readFileSync('data/timetable.json', 'utf8')) as Record<string, unknown>;
+  return JSON.parse(readFileSync('tests/fixtures/timetable.json', 'utf8')) as Record<string, unknown>;
 }
 
 /**
@@ -353,7 +353,7 @@ describe('T34 통합 AC-AI1-2 — 정상 응답 → 검증 수치 · §8 기록 
 
     // AC-AI1-2 수치 — 실제 페이지 1개를 골라 원문과 대조한다
     const target = 'data/raw/2026-2학기-asan-ktx-평일.html';
-    const regionText = readFileSync(target, 'utf8');
+    const regionText = readFileSync(fixturePath(target), 'utf8');
     const expectedTimes = extractTimeTokens(
       // 표 영역은 모의 응답이 되읽은 프롬프트와 같다 — 리포트/초안에서 되계산한다
       (await tablePromptRegionText(regionText)),
@@ -441,7 +441,7 @@ describe('T34 통합 AC-AI1-3 — 해시 캐시 재실행 · 바뀐 페이지만
 
     // 페이지 1개만 바꾼다 — 표의 시각 하나를 바꾼다(해시 변경)
     const target = 'data/raw/2026-2학기-asan-ktx-평일.html';
-    const original = readFileSync(target, 'utf8');
+    const original = readFileSync(fixturePath(target), 'utf8');
     const changed = original.replace('8:05', '8:06');
     expect(changed).not.toBe(original);
     files.set(target, changed);
