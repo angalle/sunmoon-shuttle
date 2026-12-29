@@ -6926,7 +6926,7 @@
   "source": {
     "url": "https://lily.sunmoon.ac.kr/Page2/About/About08_04_01.aspx",
     "sourceUpdatedAt": "2026-08-20",
-    "fetchedAt": "2026-12-18T01:28:41+09:00",
+    "fetchedAt": "2026-12-29T09:31:56+09:00",
     "contentHash": "sha256:d639e050fb833429a49a2f940f9e8907310ff07883239232fa1b59e769e4cdc9",
     "pages": [
       {
@@ -7011,14 +7011,14 @@
       "calls": 2,
       "truncated": 0,
       "promptTokens": 1450,
-      "completionTokens": 1142,
-      "totalTokens": 2592,
+      "completionTokens": 1008,
+      "totalTokens": 2458,
       "fallbackReason": null,
       "candidates": 25,
       "ruleEntries": 11,
-      "aiDrafts": 15,
+      "aiDrafts": 13,
       "aiAccepted": 0,
-      "aiDropped": 5,
+      "aiDropped": 3,
       "aiRepairs": 1,
       "aiConflicts": 10,
       "needsReview": 0,
