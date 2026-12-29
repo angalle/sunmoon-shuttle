@@ -1,7 +1,7 @@
 /**
- * 학교 시간표 페이지 → `data/raw/*.html` 갱신 (timetable.yml 이 매일 1회 실행 · docs/14 §3).
+ * 학교 시간표 페이지 → `data/raw/*.html` 갱신 (학기가 바뀔 때 `npm run term:check` 가 부른다 · docs/14 §3).
  *
- *   npm run fetch:timetable
+ *   npm run fetch:timetable   # 이 단계만 따로
  *
  * - 노선 페이지(`routeMeta.ROUTES`)만 2초 간격으로 한 번씩 받는다.
  * - 전부 받아서 파싱·조립까지 성공해야 파일을 바꾼다(일부만 새 학기인 상태를 저장하지 않는다).
@@ -62,12 +62,13 @@ export function planUpdate(saved: readonly Page[], fetched: readonly Page[]): Re
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function download(url: string): Promise<string> {
+/** 학교 파일 1개를 받는다(실패하면 20초 간격으로 3번까지). */
+export async function downloadBytes(url: string): Promise<Uint8Array> {
   for (let attempt = 1; ; attempt += 1) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
       if (!response.ok) throw new ScrapeError(`HTTP ${String(response.status)}`);
-      return await response.text();
+      return new Uint8Array(await response.arrayBuffer());
     } catch (error) {
       if (attempt === MAX_ATTEMPTS) {
         throw new ScrapeError(`받지 못했습니다: ${url} — ${error instanceof Error ? error.message : String(error)}`);
@@ -77,7 +78,10 @@ async function download(url: string): Promise<string> {
   }
 }
 
-async function main(): Promise<void> {
+const download = async (url: string): Promise<string> => new TextDecoder().decode(await downloadBytes(url));
+
+/** 노선 페이지를 받아 바뀐 파일만 저장하고, 결과를 한 줄로 돌려준다. */
+export async function updateTimetablePages(): Promise<string> {
   const savedFiles = readdirSync(RAW_DIR).filter((file) => file.endsWith('.html'));
   const saved = savedFiles.map((file): Page => {
     const { routeId, dayType } = parseSnapshotFileName(file);
@@ -92,17 +96,16 @@ async function main(): Promise<void> {
 
   const files = planUpdate(saved, fetched);
   if (files === null) {
-    console.log(`시간표 변경 없음 (${String(fetched.length)}개 페이지 확인)`);
-    return;
+    return `변경 없음 (${String(fetched.length)}개 페이지 확인)`;
   }
   // 새 학기면 파일 이름이 바뀐다. 지난 학기 파일이 남으면 같은 노선이 두 번 들어가므로 지운다(기록은 git 에 남는다).
   for (const file of savedFiles) if (!files.has(file)) rmSync(join(RAW_DIR, file));
   for (const [file, html] of files) writeFileSync(join(RAW_DIR, file), html);
-  console.log(`시간표 바뀜: ${[...files.keys()].join(', ')}`);
+  return `바뀜: ${[...files.keys()].join(', ')}`;
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((error: unknown) => {
+  updateTimetablePages().then((result) => console.log(`학기 시간표 ${result}`)).catch((error: unknown) => {
     console.error(`[fetch:timetable] ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
   });

@@ -1,6 +1,6 @@
 # 학사력(학사일정) 원본 — 매주 자동으로 받는다
 
-근거: `docs/10-academic-calendar.md` §4 · `.github/workflows/calendar.yml`(매주 월 18:10 KST).
+근거: `docs/10-academic-calendar.md` §4 · `docs/14 §3`(학기가 바뀔 때 `npm run term:check` 로 받는다. `calendar.yml` 예약은 2026-12-29 에 껐다).
 
 ## 원본
 - 학교 홈 → SM Story → 캘린더 → **`학사일정 다운로드`**

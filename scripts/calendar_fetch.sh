@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 학교가 올린 연간 학사력(HWP)을 1회 내려받아 data/raw/calendar/ 를 갱신한다(docs/10 §4 · calendar.yml).
+# 학교가 올린 연간 학사력(HWP)을 1회 내려받아 data/raw/calendar/ 를 갱신한다(docs/10 §4 · npm run term:check).
 # 일정 내용(txt)이 그대로면 아무 파일도 바꾸지 않는다.
 #
 # 이 주소만 받는다. `/Page…` 는 학교 robots.txt 가 막은 경로라 여기에 추가하지 않는다(docs/01 §8).

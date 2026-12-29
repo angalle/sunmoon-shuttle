@@ -32,7 +32,7 @@ import { startMockApi } from './mock-ai-server.js';
 import type { MockApi } from './mock-ai-server.js';
 import { fakeStructurer, makeRunHarness } from './support.js';
 
-// 고정 사본 — data/raw/calendar 는 학교가 일정을 고치면 자동으로 바뀐다(calendar.yml)
+// 고정 사본 — data/raw/calendar 는 학교가 일정을 고치면 바뀐다(npm run term:check)
 const FILE = 'tests/extract/fixtures/2026학년도-학사력.txt';
 const TEXT = readFileSync(FILE, 'utf8');
 

@@ -17,7 +17,7 @@ import { buildEnrichedTimetable } from '../../tools/extract/enrich.js';
 import type { ExtractDeps } from '../../tools/extract/cli.js';
 import type { EnrichedTimetableBody, RuleStructures, SnapshotSource, TermSource } from '../../tools/extract/types.js';
 
-// 고정 사본 — data/raw 는 학교가 시간표를 바꾸면 자동으로 바뀐다(timetable.yml)
+// 고정 사본 — data/raw 는 학교가 시간표를 바꾸면 바뀐다(npm run term:check)
 export const RAW_DIR = join(process.cwd(), 'tests', 'fixtures', 'raw');
 /** 기간 스냅샷(방학 시간표 등) — CLI 기본값(`data/raw/terms`)과 같은 위치 */
 export const TERM_DIR = join(RAW_DIR, 'terms');

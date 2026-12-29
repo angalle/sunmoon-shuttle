@@ -6,18 +6,18 @@
 
 ```
 [학교 사이트]
-  학사력.hwp ──(calendar.yml · 매주 월 18:10 자동)──▶ data/raw/calendar/*.txt ─┐
-  셔틀 시간표 페이지 ──(timetable.yml · 매일 18:40 자동)──▶ data/raw/*.html ─────┤
-  방학 기간·시각 ──(학교 그림을 보고 적음)──▶ data/raw/vacation/*.json ─────────┤
+  학사력.hwp ─────────┐
+  학기 시간표 페이지 ──┼─(학기가 바뀔 때 사람이 시켜서 · npm run term:check)──▶ data/raw ─┐
+  방학 시간표 그림 ────┘  (그림은 보고 data/raw/vacation/*.json 에 옮긴다)                 │
                                                                               ▼
         extract.yml (매일 저녁 예약(실제 시작은 늦을 수 있음) · 개강·방학 시작 ±3일에만 추출 · data/raw push 때도 실행)
                                                                               ▼
                           data/timetable.json ──▶ deploy.yml ──▶ 웹 + 설치된 앱(다음 실행부터)
 ```
 
-- **학교에 접속하는 배치는 둘이다**: `timetable.yml`(매일, 셔틀 시간표 페이지 11개 · `tools/scraper/fetchPages.ts`)과 `calendar.yml`(매주, 학사력 파일 1개 · `scripts/calendar_fetch.sh`). `extract.yml` 은 접속하지 않고 저장된 `data/raw` 를 다시 읽는다.
-- 시간표 페이지는 학교 `robots.txt` 의 `Disallow: /Page` 대상이다. 2026-12-17 에 허락을 요청했고, 사용자 결정으로 하루 1회 돌린다. **학교가 거절하거나 중단을 요청하면 바로 끈다**: `gh workflow disable timetable.yml`
-- 학기·방학은 앱이 **날짜로** 고른다(`src/domain/rules/vacation.ts`). 방학 버스 시각은 학교가 그림으로만 올려서 손으로 옮긴다(2026 동계방학은 있음). 없는 방학에는 학기 시간표와 경고가 나온다.
+- **학교에 접속하는 예약 작업은 없다**(2026-12-29 사용자 결정). `timetable.yml`·`calendar.yml` 은 꺼 두었다(`disabled_manually`). 학교가 12-21 자동 수집을 거절했고, 12-29 부터는 해외 접속이 끊겨 GitHub 에서 받을 수도 없다. 학교 허락 없이 다시 켜지 않는다.
+- 학기가 바뀔 때(1년 네 번)만 사용자가 "받아"라고 하면 국내에 있는 사용자 맥에서 `npm run term:check` 를 한 번 돌린다. 때가 됐는지는 `npm run term:due` 가 학사력으로 판정한다(학교 접속 없음). 순서는 `docs/14 §3`.
+- 학기·방학은 앱이 **날짜로** 고른다(`src/domain/rules/vacation.ts`). 방학 버스 시각은 학교가 그림으로만 올려서 보고 옮긴다(2026 동계방학은 있음). 그림이 바뀌면 `term:check` 가 해시로 알아챈다. 없는 방학에는 학기 시간표와 경고가 나온다.
 - 마지막 원본 시각은 `git log -- data/raw` 로 확인한다.
 
 ## 배포

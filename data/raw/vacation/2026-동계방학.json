@@ -6,6 +6,7 @@
   "closedOnHolidays": true,
   "timetableSource": "https://lily.sunmoon.ac.kr/Page2/About/About08_04_03_01_01.aspx",
   "checkedOn": "2026-12-17",
+  "sourceSha256": "27732bf0e5f4ffc961212e5869b2766696e85a4710fdc59b1dec4279216db856",
   "routes": [
     {
       "id": "asan-ktx",
