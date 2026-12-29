@@ -1,7 +1,7 @@
 /**
- * 학교 시간표 페이지 → `data/raw/*.html` 갱신 (학기가 바뀔 때 `npm run term:check` 가 부른다 · docs/14 §3).
+ * 학교 시간표 페이지 → `data/raw/*.html` 갱신. 평소에는 PDF 를 쓴다(`pdfSource.ts`). PDF 가 없거나 못 읽을 때의 예비다(docs/14 §3).
  *
- *   npm run fetch:timetable   # 이 단계만 따로
+ *   npm run fetch:timetable
  *
  * - 노선 페이지(`routeMeta.ROUTES`)만 2초 간격으로 한 번씩 받는다.
  * - 전부 받아서 파싱·조립까지 성공해야 파일을 바꾼다(일부만 새 학기인 상태를 저장하지 않는다).

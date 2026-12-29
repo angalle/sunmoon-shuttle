@@ -3,7 +3,7 @@
 //   npm run term:due [-- --json=data/timetable.json --today=YYYY-MM-DD]
 //   → 표준 출력에 사유, 넣을 것이 있으면 `due=true`, 없으면 `due=false`
 //
-// 학교에 접속하지 않는다. 개강일·방학 시작일 8일 전부터 30일 뒤까지, 그 시간표가 아직 없으면 due=true.
+// 학교에 접속하지 않는다. 개강일·방학 시작일 14일 전부터 30일 뒤까지, 그 시간표가 아직 없으면 due=true.
 // 매주 한 번 돌려도 전환일 전에 반드시 한 번은 걸린다. 판단 근거가 없으면 알리는 쪽(due=true)으로 실패한다.
 
 import { readFileSync } from 'node:fs';
@@ -11,8 +11,11 @@ import { pathToFileURL } from 'node:url';
 
 import { ANCHOR_KINDS, todayKst } from '../.github/scripts/schedule_gate.mjs';
 
-export const LEAD_DAYS = 8;
+/** 학교는 시간표 PDF 를 약 2주 전에 올린다(2026년: 6/2 · 8/19 · 12/3) */
+export const LEAD_DAYS = 14;
 export const LATE_DAYS = 30;
+/** 개강 뒤에 시간표가 고쳐지곤 한다(2026-03-16 수정, 2024-09-13 변경) → 개강 15~21일 뒤 한 주 동안 다시 확인한다 */
+export const RECHECK_DAYS = [15, 21];
 /** 학사력의 전환일과 셔틀 시간표의 시작일이 이만큼 어긋나도 같은 학기·방학으로 본다 */
 const SAME_TERM_DAYS = 14;
 
@@ -37,6 +40,9 @@ export function termDue(timetable, today) {
     if (left > LEAD_DAYS || left < -LATE_DAYS) continue;
     const loaded = anchor.kind === 'semester-start' ? data.semester?.startsOn : data.vacationTimetable?.start;
     if (ISO.test(loaded ?? '') && Math.abs(dayNumber(loaded) - dayNumber(anchor.start)) <= SAME_TERM_DAYS) {
+      if (anchor.kind === 'semester-start' && -left >= RECHECK_DAYS[0] && -left <= RECHECK_DAYS[1]) {
+        return { due: true, reason: `${anchor.start} ${anchor.label} ${String(-left)}일 뒤 — 학교가 시간표를 고쳤는지 한 번 더 확인` };
+      }
       if (anchor.kind === 'semester-start' || data.vacationTimetable.routes?.length > 0) continue;
     }
     const when = left > 0 ? `${String(left)}일 전` : left === 0 ? '당일' : `${String(-left)}일 지남`;

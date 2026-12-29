@@ -3,18 +3,16 @@
  *
  *   npm run term:check
  *
- * 학사력 파일 · 학기 시간표 페이지 · 방학 시간표 원본을 차례로 확인한다. 하나가 실패해도 나머지는 확인하고,
+ * 학사력 파일과 공지사항의 시간표 PDF(최근 학기 · 최근 방학)를 확인한다. 하나가 실패해도 나머지는 확인하고,
  * 바뀐 것만 `data/raw` 에 저장한다. 커밋·배포는 하지 않는다.
  */
 import { execFileSync } from 'node:child_process';
 
-import { updateTimetablePages } from './fetchPages.js';
-import { checkVacationSource } from './vacationSource.js';
+import { updateFromPdf } from './pdfSource.js';
 
 const STEPS: readonly (readonly [string, () => string | Promise<string>])[] = [
   ['학사력', () => execFileSync('bash', ['scripts/calendar_fetch.sh'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim().split('\n').slice(-1)[0] ?? ''],
-  ['학기 시간표', updateTimetablePages],
-  ['방학 시간표', checkVacationSource],
+  ['시간표 PDF', () => updateFromPdf(new Date(Date.now() + 9 * 3_600_000).toISOString().slice(0, 10))],
 ];
 
 for (const [name, run] of STEPS) {

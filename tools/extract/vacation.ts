@@ -3,7 +3,7 @@
  *
  * 학기 표(`routes`)는 건드리지 않는다. 옛 앱은 이 키를 무시하고, 새 앱은 날짜로 골라 쓴다.
  * 파일이 여러 개면 **시작일이 가장 늦은 것 하나**만 싣는다. 형식이 틀리면 발행을 멈춘다(조용한 손상 금지).
- * 학교가 방학 시간표를 그림으로 올려 자동으로 읽지 못한다 → 사람이 그림을 보고 이 파일에 옮긴다.
+ * 파일은 `npm run term:check` 가 학교 PDF 를 읽어 만든다(docs/14 §3).
  */
 import { DAY_TYPES } from '../scraper/types.js';
 import type { DayTable, DayType } from '../scraper/types.js';
@@ -23,7 +23,7 @@ export interface VacationTimetableData {
   readonly closedDayTypes: readonly DayType[];
   readonly closedOnHolidays: boolean;
   readonly timetableSource: string;
-  /** 사람이 학교 안내를 확인한 날 */
+  /** 학교 원본을 확인한 날 */
   readonly checkedOn: string;
   /** 편별 시각 — 아직 모르면 빈 배열(앱은 학기 시간표를 계속 보여 준다) */
   readonly routes: readonly VacationRoute[];
